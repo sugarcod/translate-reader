@@ -84,14 +84,14 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
       <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--r-line)] md:hidden" />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" dir={rtl ? 'rtl' : 'ltr'}>
-          <h2 className={'break-words text-3xl font-semibold ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-serif')}>{token.t}</h2>
+          <h2 className={'break-words text-4xl font-semibold leading-tight ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-display')}>{token.t}</h2>
           {lemma !== (token.n ?? token.t) && <p className="mt-1 text-sm text-[var(--r-muted)]">лемма: <span className="font-medium text-[var(--r-fg)]">{lemma}</span></p>}
           {rtl && hasNiqqud(token.t) && <p className="mt-1 text-sm text-[var(--r-muted)]">без огласовок: <span className="font-medium text-[var(--r-fg)]">{stripNiqqud(token.t)}</span></p>}
         </div>
         <button onClick={onClose} className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        {entry?.transcription && <span className="rounded-full bg-[var(--r-hl)] px-3 py-1">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
+        {entry?.transcription && <span className="rounded-full border border-[var(--color-accent)]/40 px-3 py-1 font-serif">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
         {entry?.part_of_speech && <span className="rounded-full border border-[var(--r-line)] px-3 py-1 italic text-[var(--r-muted)]">{entry.part_of_speech}</span>}
         {canSpeak() && (
           <button onClick={() => speak(token.t, book.source_language, tts)} className="flex min-h-[40px] items-center gap-1 rounded-full border border-[var(--r-line)] px-3 py-1 hover:bg-[var(--r-hl)]"><Volume2 className="h-4 w-4" />Произношение</button>
@@ -107,7 +107,7 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
           ) : <p className="mt-2 text-[var(--r-muted)]">Перевод не найден</p>
         ) : <p className="mt-2 flex items-center gap-2 text-[var(--r-muted)]"><Loader2 className="h-4 w-4 animate-spin" />Загружаем перевод…</p>}
       </section>
-      <button onClick={() => void toggle()} disabled={busy} className={'mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition ' + (saved ? 'border border-emerald-600 text-emerald-700' : 'bg-accent text-white hover:bg-orange-900')}>
+      <button onClick={() => void toggle()} disabled={busy} className={'mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition ' + (saved ? 'border border-[var(--color-accent)] text-[var(--color-accent)]' : 'bg-[var(--color-accent)] text-[var(--r-bg)] hover:brightness-110')}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <BookmarkCheck className="h-5 w-5" /> : <BookmarkPlus className="h-5 w-5" />}
         {saved ? 'В словаре' : 'Добавить в словарь'}
       </button>

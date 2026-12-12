@@ -82,14 +82,14 @@ export default function VocabularyPage() {
     <div>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-ink-soft">Личный словарь</p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">Мои слова <span className="text-2xl text-ink-soft">{items?.length ?? ''}</span></h1>
+          <p className="eyebrow">Личный словарь</p>
+          <h1 className="mt-1 font-display text-4xl font-semibold sm:text-5xl">Картотека <em className="text-forest">слов</em> <span className="text-2xl text-ink-soft">{items?.length ?? ''}</span></h1>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:flex sm:gap-3">
-          <button onClick={exportAnki} disabled={!toExport.length} className="flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 font-semibold text-paper shadow-sm hover:bg-black disabled:pointer-events-none disabled:opacity-40">
+          <button onClick={exportAnki} disabled={!toExport.length} className="flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#cf9a4e] to-[#a3722f] px-5 py-3 font-semibold text-[#1d1915] shadow-[0_10px_22px_-12px_rgba(120,80,30,.9)] ring-1 ring-[#7d5420]/30 hover:brightness-105 disabled:pointer-events-none disabled:opacity-40">
             <Download className="h-5 w-5" />Экспорт в Anki{toExport.length ? ' · ' + toExport.length : ''}
           </button>
-          <Link to={'/vocabulary/review' + (lang !== 'all' ? '?lang=' + lang : '')} className={'flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold shadow-sm ' + (hasItems ? 'bg-accent text-white hover:bg-orange-900' : 'pointer-events-none bg-paper-2 text-ink-soft')}>
+          <Link to={'/vocabulary/review' + (lang !== 'all' ? '?lang=' + lang : '')} className={'flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold shadow-sm ' + (hasItems ? 'bg-accent text-white hover:bg-forest-deep' : 'pointer-events-none bg-paper-2 text-ink-soft')}>
             <Brain className="h-5 w-5" />Повторение{due ? ' · ' + due : ''}
           </Link>
         </div>
@@ -114,7 +114,7 @@ export default function VocabularyPage() {
       {hasItems && visible.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 font-medium">
-            <input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} className="h-5 w-5 accent-orange-800" />Выбрать все{visible.length !== items?.length ? ' (' + visible.length + ')' : ''}
+            <input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} className="h-5 w-5 accent-[var(--color-accent)]" />Выбрать все{visible.length !== items?.length ? ' (' + visible.length + ')' : ''}
           </label>
           <span className="text-ink-soft">{selected.size > 0 ? 'Выбрано: ' + selected.size + ' — в Anki уйдут только они' : 'Ничего не выбрано — в Anki уйдёт всё, что показано'}</span>
           {selected.size > 0 && <button onClick={() => setSelected(new Set())} className="flex min-h-[44px] items-center gap-1 font-semibold text-accent hover:underline"><X className="h-4 w-4" />Сбросить</button>}
@@ -123,23 +123,23 @@ export default function VocabularyPage() {
 
       {items === null ? <Spinner full /> : visible.length === 0 ? (
         <div className="mt-16 text-center">
-          <p className="font-serif text-2xl">{items.length ? 'Ничего не найдено' : 'Словарь пуст'}</p>
+          <p className="font-display text-3xl italic">{items.length ? 'Ничего не найдено' : 'Словарь пуст'}</p>
           <p className="mt-2 text-ink-soft">Нажмите на слово в читалке и выберите «+ В словарь».</p>
         </div>
       ) : (
-        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white">
+        <ul className="mt-3 grid gap-4 md:grid-cols-2">
           {visible.map((i) => {
             const rtl = i.source_language === 'he';
             const on = selected.has(i.id);
             return (
-              <li key={i.id} className={'group flex gap-2 p-3 sm:gap-4 sm:p-5 ' + (on ? 'bg-accent-soft/50' : '')}>
+              <li key={i.id} className={'catalog-card group flex gap-2 p-3 pb-10 sm:gap-3 sm:p-4 sm:pb-10 ' + (on ? 'ring-2 ring-gold/60' : '')}>
                 <label className="grid min-h-[44px] min-w-[36px] shrink-0 cursor-pointer place-items-start pt-1 sm:min-w-[28px]" title="Выбрать">
-                  <input type="checkbox" checked={on} onChange={() => toggleOne(i.id)} className="h-5 w-5 accent-orange-800" />
+                  <input type="checkbox" checked={on} onChange={() => toggleOne(i.id)} className="h-5 w-5 accent-[var(--color-accent)]" />
                 </label>
-                <span className="mt-1 text-xl">{SOURCE_LANGUAGES[i.source_language].flag}</span>
+                <span className="stamp absolute bottom-3 right-4" title={SOURCE_LANGUAGES[i.source_language].name}>{i.source_language}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className={'break-words text-xl font-semibold ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-serif')} dir={rtl ? 'rtl' : 'ltr'}>{i.word}</span>
+                    <span className={'break-words text-2xl font-semibold leading-none ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-display')} dir={rtl ? 'rtl' : 'ltr'}>{i.word}</span>
                     {i.lemma && i.lemma !== i.word_normalized && <span className="text-sm text-ink-soft">({i.lemma})</span>}
                     {i.transcription && <span className="text-sm text-ink-soft">[{i.transcription.replace(/^\/|\/$/g, '')}]</span>}
                     {i.part_of_speech && <span className="text-xs italic text-ink-soft">{i.part_of_speech}</span>}
@@ -150,7 +150,7 @@ export default function VocabularyPage() {
                 </div>
                 <div className="flex shrink-0 flex-col">
                   {canSpeak() && <button onClick={() => speak(i.word, i.source_language, ttsPrefsFrom(readerSettings))} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-paper-2" title="Произношение"><Volume2 className="h-4 w-4" /></button>}
-                  <button onClick={() => void remove(i.id)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-red-50 hover:text-red-600" title="Удалить"><Trash2 className="h-4 w-4" /></button>
+                  <button onClick={() => void remove(i.id)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-copper/10 hover:text-copper" title="Удалить"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </li>
             );
@@ -160,7 +160,7 @@ export default function VocabularyPage() {
 
       {toast && (
         <div role="status" className="fade-up fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-start gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-paper shadow-2xl md:bottom-6">
-          <Check className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+          <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#e7c27f]" />
           <span className="flex-1">{toast}</span>
           <button onClick={() => setToast(null)} className="shrink-0 text-paper/70 hover:text-paper" aria-label="Закрыть"><X className="h-4 w-4" /></button>
         </div>

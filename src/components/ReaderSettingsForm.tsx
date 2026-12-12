@@ -47,7 +47,7 @@ function VoiceRow({ lang, value, onChange }: { lang: SourceLanguage; value: Read
         <option value="" className="text-black">По умолчанию{list.length ? '' : ' (голосов устройства нет — будет Google)'}</option>
         {list.map((v) => <option key={v.voiceURI} value={v.voiceURI} className="text-black">{v.name} · {v.lang}{v.localService ? ' · локальный' : ''}</option>)}
       </select>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-copper">{error}</p>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ export default function ReaderSettingsForm({ value, onChange, ttsLang }: { value
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="flex items-center gap-2 font-medium"><AlignJustify className="h-4 w-4" />Межстрочный интервал</span>
-        <input type="range" min={1.2} max={2.4} step={0.1} value={value.lineHeight} onChange={(e) => set('lineHeight', Number(e.target.value))} className="w-36 accent-orange-800" />
+        <input type="range" min={1.2} max={2.4} step={0.1} value={value.lineHeight} onChange={(e) => set('lineHeight', Number(e.target.value))} className="w-36 accent-[var(--color-accent)]" />
         <span className="w-8 tabular-nums">{value.lineHeight.toFixed(1)}</span>
       </div>
       <div>
@@ -113,7 +113,7 @@ export default function ReaderSettingsForm({ value, onChange, ttsLang }: { value
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span className="font-medium">Скорость</span>
-          <input type="range" min={TTS_RATE_MIN} max={TTS_RATE_MAX} step={0.05} value={value.ttsRate} onChange={(e) => set('ttsRate', clampRate(Number(e.target.value)))} className="min-w-[8rem] flex-1 accent-orange-800" aria-label="Скорость речи" />
+          <input type="range" min={TTS_RATE_MIN} max={TTS_RATE_MAX} step={0.05} value={value.ttsRate} onChange={(e) => set('ttsRate', clampRate(Number(e.target.value)))} className="min-w-[8rem] flex-1 accent-[var(--color-accent)]" aria-label="Скорость речи" />
           <span className="w-14 rounded-full bg-black/10 px-2 py-0.5 text-center text-xs tabular-nums">{value.ttsRate.toFixed(2).replace(/0$/, '')}×</span>
         </div>
       </div>

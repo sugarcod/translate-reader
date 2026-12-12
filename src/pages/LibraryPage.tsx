@@ -13,10 +13,10 @@ import Spinner from '../components/Spinner';
 type SortKey = 'date' | 'title' | 'progress' | 'recent';
 
 const STATUS_STYLE: Record<BookStatus, string> = {
-  uploaded: 'bg-sky-100 text-sky-800',
-  processing: 'bg-amber-100 text-amber-800',
-  ready: 'bg-emerald-100 text-emerald-800',
-  error: 'bg-red-100 text-red-700',
+  uploaded: 'bg-paper-2 text-ink-soft',
+  processing: 'bg-[#f3e2c4] text-[#7a4d14]',
+  ready: 'bg-accent-soft text-forest',
+  error: 'bg-copper/15 text-[#8a3a20]',
 };
 
 export default function LibraryPage() {
@@ -75,10 +75,10 @@ export default function LibraryPage() {
     <div>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-ink-soft">Моя библиотека</p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">Книги</h1>
+          <p className="eyebrow">Моя библиотека</p>
+          <h1 className="mt-1 font-display text-4xl font-semibold sm:text-5xl">Книжная <em className="text-forest">полка</em></h1>
         </div>
-        <button onClick={() => setShowUpload(true)} className="flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-semibold text-white shadow-sm hover:bg-orange-900">
+        <button onClick={() => setShowUpload(true)} className="flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-forest px-6 py-3 font-semibold text-paper shadow-[0_12px_24px_-12px_rgba(30,77,59,.9)] ring-1 ring-gold/50 ring-offset-2 ring-offset-paper hover:bg-forest-deep">
           <BookPlus className="h-5 w-5" />Добавить книгу
         </button>
       </div>
@@ -88,7 +88,7 @@ export default function LibraryPage() {
           <div className="h-20 w-14 shrink-0 overflow-hidden rounded-md shadow"><BookCover book={continueBook} className="!p-1 text-[8px]" /></div>
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-wider text-accent">Продолжить чтение</p>
-            <p className="truncate font-serif text-lg font-semibold">{continueBook.title}</p>
+            <p className="truncate font-display text-xl font-semibold">{continueBook.title}</p>
             <div className="mt-2 h-1.5 rounded-full bg-paper-2"><div className="h-full rounded-full bg-accent" style={{ width: continueBook.progress_percent + '%' }} /></div>
           </div>
           <span className="text-sm font-semibold text-ink-soft">{Math.round(continueBook.progress_percent)}%</span>
@@ -122,7 +122,7 @@ export default function LibraryPage() {
         <Spinner full label="Загружаем библиотеку" />
       ) : visible.length === 0 ? (
         <div className="mt-16 text-center">
-          <p className="font-serif text-2xl">{books.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</p>
+          <p className="font-display text-3xl italic">{books.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</p>
           <p className="mt-2 text-ink-soft">{books.length ? 'Попробуйте изменить фильтры.' : 'Загрузите первую книгу на английском, немецком, французском или иврите.'}</p>
         </div>
       ) : (
@@ -134,26 +134,28 @@ export default function LibraryPage() {
             const ready = book.status === 'ready';
             const stalled = (book.status === 'processing' || book.status === 'uploaded') && !isRunning(book.id) && !job;
             const card = (
-              <div className="relative aspect-[2/3] overflow-hidden rounded-lg shadow-md ring-1 ring-black/5 transition group-hover:-translate-y-1 group-hover:shadow-xl">
-                <BookCover book={book} />
+              <div className="book aspect-[2/3]">
+                <div className="absolute inset-0 overflow-hidden rounded-[inherit]"><BookCover book={book} /></div>
+                {ready && book.progress_percent > 0 && <span className="ribbon" title="Прочитано">{Math.round(book.progress_percent)}%</span>}
                 {!ready && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/55 p-3 text-center text-paper">
+                  <div className="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 rounded-[inherit] bg-[#14110d]/65 p-3 text-center text-paper backdrop-blur-[2px]">
                     {book.status === 'error' ? <AlertTriangle className="h-6 w-6" /> : <Loader2 className={'h-6 w-6 ' + (stalled ? '' : 'animate-spin')} />}
                     <span className="text-xs">{book.status === 'error' ? book.error_message ?? 'Ошибка обработки' : stalled ? 'Обработка прервана' : stage ?? 'Ожидание'}</span>
-                    {book.status !== 'error' && !stalled && <div className="h-1 w-3/4 rounded-full bg-white/30"><div className="h-full rounded-full bg-amber-300 transition-all" style={{ width: progress + '%' }} /></div>}
+                    {book.status !== 'error' && !stalled && <div className="h-1 w-3/4 rounded-full bg-white/30"><div className="h-full rounded-full bg-gold transition-all" style={{ width: progress + '%' }} /></div>}
                   </div>
                 )}
               </div>
             );
             return (
               <div key={book.id} className="group">
-                {ready ? <Link to={'/read/' + book.id}>{card}</Link> : card}
+                {ready ? <Link to={'/read/' + book.id} className="block">{card}</Link> : card}
+                <div className="shelf -mx-2" />
                 <div className="mt-3 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="line-clamp-2 font-serif font-semibold leading-snug" dir="auto">{book.title}</p>
+                    <p className="line-clamp-2 font-display text-lg font-semibold leading-tight" dir="auto">{book.title}</p>
                     <p className="truncate text-sm text-ink-soft" dir="auto">{book.author || 'Автор не указан'}</p>
                   </div>
-                  <button onClick={() => void remove(book)} disabled={deleting === book.id} title="Удалить" className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full text-ink-soft opacity-60 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100">
+                  <button onClick={() => void remove(book)} disabled={deleting === book.id} title="Удалить" className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full text-ink-soft opacity-60 hover:bg-copper/10 hover:text-copper group-hover:opacity-100">
                     {deleting === book.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
                 </div>

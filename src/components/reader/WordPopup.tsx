@@ -32,16 +32,16 @@ function Body({ state, entry, rtl }: Pick<Props, 'state' | 'entry' | 'rtl'>) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        <span className={'break-words text-xl font-semibold ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-serif')} dir={rtl ? 'rtl' : 'ltr'}>{token.t}</span>
-        {entry?.transcription && <span className="truncate text-xs text-amber-200/80">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
+        <span className={'break-words text-2xl font-semibold leading-tight ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-display')} dir={rtl ? 'rtl' : 'ltr'}>{token.t}</span>
+        {entry?.transcription && <span className="truncate rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] text-[#7a5524]">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
       </div>
       {entry ? (
         entry.translations.length ? (
           <ol className="mt-1 space-y-0.5 text-[15px]">
-            {entry.translations.slice(0, 3).map((t, i) => <li key={i}><span className="mr-1 text-amber-200/60">{i + 1}.</span>{t}</li>)}
+            {entry.translations.slice(0, 3).map((t, i) => <li key={i}><span className="mr-1 text-gold">{i + 1}.</span>{t}</li>)}
           </ol>
-        ) : <p className="mt-1 text-sm text-white/60">Перевод не найден</p>
-      ) : <p className="mt-1 text-sm text-white/60">Переводим…</p>}
+        ) : <p className="mt-1 text-sm text-ink-soft">Перевод не найден</p>
+      ) : <p className="mt-1 text-sm text-ink-soft">Переводим…</p>}
     </>
   );
 }
@@ -59,14 +59,14 @@ function Actions({ saved, onSave, onSpeak, onMore, big }: Pick<Props, 'saved' | 
   };
   let speak: ReactNode = null;
   if (canSpeak()) {
-    speak = <button type="button" onClick={onSpeak} title="Произношение" className={'grid shrink-0 place-items-center rounded-lg border border-white/20 hover:bg-white/10 ' + (big ? 'min-h-[48px] min-w-[48px]' : 'min-h-[36px] min-w-[36px]')}><Volume2 className="h-4 w-4" /></button>;
+    speak = <button type="button" onClick={onSpeak} title="Произношение" className={'grid shrink-0 place-items-center rounded-lg border border-ink/15 text-ink-soft hover:border-gold/60 hover:text-ink ' + (big ? 'min-h-[48px] min-w-[48px]' : 'min-h-[36px] min-w-[36px]')}><Volume2 className="h-4 w-4" /></button>;
   }
   return (
     <div className="mt-3 flex items-stretch gap-2">
-      <button type="button" disabled={busy} onClick={() => void save()} className={'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 font-semibold transition ' + h + ' ' + (saved ? 'border border-emerald-400/70 text-emerald-300' : 'bg-amber-200 text-[#2b2118] hover:bg-amber-100')}>
+      <button type="button" disabled={busy} onClick={() => void save()} className={'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 font-semibold transition ' + h + ' ' + (saved ? 'border border-forest/40 bg-accent-soft text-forest' : 'bg-forest text-paper shadow-[0_6px_14px_-8px_rgba(30,77,59,.9)] hover:bg-forest-deep')}>
         {saved ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{saved ? 'В словаре' : 'В словарь'}
       </button>
-      <button type="button" onClick={onMore} className={'flex flex-1 items-center justify-center rounded-lg border border-white/20 px-3 font-semibold hover:bg-white/10 ' + h}>Подробнее</button>
+      <button type="button" onClick={onMore} className={'flex flex-1 items-center justify-center rounded-lg border border-ink/15 px-3 font-semibold text-ink hover:border-gold/60 ' + h}>Подробнее</button>
       {speak}
     </div>
   );
@@ -102,7 +102,7 @@ function Popover(props: Props) {
       // 8px transparent padding on both sides = hover bridge between the word and the visible card
       className="py-2"
     >
-      <div className="fade-up rounded-xl border border-black/10 bg-[#2b2118] p-3 text-[#f7f1e6] shadow-2xl">
+      <div className="fade-up index-card no-rule p-3.5">
         <Body state={state} entry={entry} rtl={props.rtl} />
         <Actions saved={props.saved} onSave={props.onSave} onSpeak={props.onSpeak} onMore={props.onMore} />
       </div>
@@ -114,9 +114,9 @@ function Popover(props: Props) {
 function Sheet(props: Props) {
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/25" onClick={props.onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="fade-up absolute inset-x-0 bottom-0 rounded-t-3xl bg-[#2b2118] px-4 pt-2 text-[#f7f1e6] shadow-2xl">
-        <button type="button" aria-label="Закрыть" onClick={props.onClose} className="mx-auto mb-1 flex h-6 w-full items-center justify-center"><span className="h-1.5 w-12 rounded-full bg-white/30" /></button>
-        <button type="button" aria-label="Закрыть" onClick={props.onClose} className="absolute right-2 top-2 grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>
+      <div onClick={(e) => e.stopPropagation()} className="fade-up index-card no-rule absolute inset-x-0 bottom-0 !rounded-b-none !rounded-t-3xl px-5 pt-2">
+        <button type="button" aria-label="Закрыть" onClick={props.onClose} className="mx-auto mb-1 flex h-6 w-full items-center justify-center"><span className="h-1.5 w-12 rounded-full bg-ink/20" /></button>
+        <button type="button" aria-label="Закрыть" onClick={props.onClose} className="absolute right-2 top-2 grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-paper-2"><X className="h-5 w-5" /></button>
         <div className="pr-10"><Body state={props.state} entry={props.entry} rtl={props.rtl} /></div>
         <div className="pb-[env(safe-area-inset-bottom)]">
           <Actions big saved={props.saved} onSave={props.onSave} onSpeak={props.onSpeak} onMore={props.onMore} />

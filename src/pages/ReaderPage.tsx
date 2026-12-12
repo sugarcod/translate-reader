@@ -458,7 +458,7 @@ export default function ReaderPage() {
     const tr = translations[s.id];
     return (
       <Fragment key={s.id}>
-        <span className={'sentence rounded transition-colors' + (speakingKey === s.id ? ' bg-[var(--r-hl)]' : '')} data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
+        <span className={'sentence rounded transition-colors' + (speakingKey === s.id ? ' speaking' : '')} data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
           {s.tokens.map((t, i) =>
             t.k === 'w' ? (
               <span key={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={onWordPointerDown} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
@@ -477,7 +477,7 @@ export default function ReaderPage() {
         </span>
         {tr?.open && (
           <span className="fade-up my-1 block rounded-lg border-s-2 border-accent bg-[var(--r-hl)]/60 px-3 py-1.5 font-sans text-[0.8em] leading-snug text-[var(--r-muted)]" dir="auto">
-            {tr.loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Переводим…</span> : tr.error ? <span className="text-red-600">{tr.error}</span> : tr.text}
+            {tr.loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Переводим…</span> : tr.error ? <span className="text-copper">{tr.error}</span> : tr.text}
           </span>
         )}{' '}
       </Fragment>
@@ -486,7 +486,11 @@ export default function ReaderPage() {
 
   const content = sentences === null ? <Spinner label="Загружаем главу" /> : (
     <>
-      <h2 dir="auto" className="mb-8 text-center font-serif text-[1.4em] font-semibold" style={{ breakAfter: 'avoid' }}>{chapter?.title}</h2>
+      <header className="mb-10 text-center" style={{ breakAfter: 'avoid' }}>
+        <p className="font-sans text-[0.55em] font-semibold uppercase tracking-[0.35em] text-[var(--r-muted)]">Глава {(chapterIndex ?? 0) + 1}</p>
+        <div className="ornament my-3 text-[0.8em]" aria-hidden="true">✦</div>
+        <h2 dir="auto" className="chapter-title text-[1.75em]" style={rtl ? { fontFamily: 'var(--font-hebrew)' } : undefined}>{chapter?.title}</h2>
+      </header>
       {paragraphs.map((p, i) => <p key={i} dir={rtl ? 'rtl' : 'ltr'} className="mb-[0.9em] indent-[1.5em]">{p.map(renderSentence)}</p>)}
       {!paged && chapterIndex !== null && (
         <div className="mt-12 flex items-center justify-between gap-3 border-t border-[var(--r-line)] pt-6 font-sans text-sm">
@@ -501,12 +505,12 @@ export default function ReaderPage() {
   return (
     <div className="reader-surface min-h-screen" data-theme={settings.theme} onClick={() => setTooltip(null)}>
       {!focus && (
-        <header className="sticky top-0 z-30 border-b border-[var(--r-line)] bg-[var(--r-bg)]/95 backdrop-blur">
+        <header className="frosted sticky top-0 z-30 border-b border-[var(--r-line)]">
           <div className="mx-auto flex h-14 max-w-5xl items-center gap-0.5 px-1 sm:gap-2 sm:px-3">
             <Link to="/" className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="В библиотеку"><ArrowLeft className="h-5 w-5" /></Link>
             <button onClick={() => setPanel(panel === 'chapters' ? null : 'chapters')} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="Оглавление"><List className="h-5 w-5" /></button>
             <div className="min-w-0 flex-1 text-center">
-              <p className="truncate font-serif text-sm font-semibold" dir="auto">{book.title}</p>
+              <p className="truncate font-display text-[1.05rem] font-semibold italic leading-tight" dir="auto">{book.title}</p>
               <p className="truncate text-xs text-[var(--r-muted)]" dir="auto">{chapter?.title}</p>
             </div>
             <button onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="Настройки"><Settings2 className="h-5 w-5" /></button>
@@ -584,14 +588,14 @@ export default function ReaderPage() {
       )}
 
       {ttsError && (
-        <div role="alert" className="fade-up fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-md rounded-2xl bg-red-700 px-4 py-3 text-sm text-white shadow-2xl">{ttsError}</div>
+        <div role="alert" className="fade-up fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-md rounded-2xl bg-[#7a2e1a] px-4 py-3 text-sm text-white shadow-2xl">{ttsError}</div>
       )}
 
       {panel && (
         <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setPanel(null)}>
           <aside onClick={(e) => e.stopPropagation()} className={'reader-surface fade-up absolute bottom-0 top-0 w-[86%] max-w-sm overflow-y-auto border-[var(--r-line)] p-5 shadow-2xl ' + (panel === 'chapters' ? 'left-0 border-r' : 'right-0 border-l')} data-theme={settings.theme}>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-serif text-xl font-semibold">{panel === 'chapters' ? 'Оглавление' : 'Настройки чтения'}</h3>
+              <h3 className="font-display text-2xl font-semibold">{panel === 'chapters' ? 'Оглавление' : 'Настройки чтения'}</h3>
               <button onClick={() => setPanel(null)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
             </div>
             {panel === 'chapters' ? (

@@ -58,10 +58,10 @@ export default function UploadBookModal({ onClose, onCreated }: { onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm md:items-center md:p-4" onClick={onClose}>
-      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)} className="fade-up max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:p-6 md:rounded-3xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#14110d]/45 p-0 backdrop-blur-sm md:items-center md:p-4" onClick={onClose}>
+      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)} className="fade-up max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:p-6 md:rounded-2xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="font-serif text-2xl font-semibold">Новая книга</h2>
+          <h2 className="font-display text-3xl font-semibold">Новая книга <span className="text-gold">✦</span></h2>
           <button type="button" onClick={onClose} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-paper-2"><X className="h-5 w-5" /></button>
         </div>
         <label
@@ -98,8 +98,8 @@ export default function UploadBookModal({ onClose, onCreated }: { onClose: () =>
             <input type="file" accept="image/*" className="hidden" onChange={(e) => setCover(e.target.files?.[0] ?? null)} />
           </label>
         </div>
-        {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <button disabled={!file || busy} className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-white hover:bg-orange-900 disabled:opacity-50">
+        {error && <p className="mt-4 rounded-lg bg-copper/10 p-3 text-sm text-[#8a3a20]">{error}</p>}
+        <button disabled={!file || busy} className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-white hover:bg-forest-deep disabled:opacity-50">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}Загрузить и обработать
         </button>
       </form>

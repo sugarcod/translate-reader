@@ -53,12 +53,12 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="text-sm uppercase tracking-[0.2em] text-ink-soft">Настройки</p>
-      <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">Профиль</h1>
+      <p className="eyebrow">Настройки</p>
+      <h1 className="mt-1 font-display text-4xl font-semibold sm:text-5xl">Читательский <em className="text-forest">билет</em></h1>
 
-      <section className="mt-8 rounded-3xl border border-line bg-white p-4 sm:p-6">
+      <section className="mt-8 paper-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-          {avatar ? <img src={avatar} alt="" className="h-20 w-20 rounded-full object-cover ring-4 ring-paper-2" /> : <div className="grid h-20 w-20 place-items-center rounded-full bg-accent-soft font-serif text-3xl text-accent">{(name || '?').slice(0, 1).toUpperCase()}</div>}
+          {avatar ? <img src={avatar} alt="" className="h-20 w-20 rounded-full object-cover ring-4 ring-paper-2" /> : <div className="grid h-20 w-20 place-items-center rounded-full border border-gold/50 bg-white font-display text-4xl italic text-forest">{(name || '?').slice(0, 1).toUpperCase()}</div>}
           <div className="flex-1 space-y-2">
             <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-2 text-sm hover:bg-paper-2">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Загрузить аватар
@@ -73,8 +73,8 @@ export default function ProfilePage() {
         <p className="mt-3 text-sm text-ink-soft">Email: {user?.email}</p>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-line bg-white p-4 sm:p-6">
-        <h2 className="font-serif text-xl font-semibold">Язык перевода</h2>
+      <section className="mt-6 paper-card p-4 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Язык перевода</h2>
         <p className="mt-1 text-sm text-ink-soft">На этот язык переводятся слова и предложения в читалке.</p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {TARGET_LANGUAGE_CODES.map((c) => (
@@ -85,13 +85,13 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-line bg-white p-4 sm:p-6">
-        <h2 className="font-serif text-xl font-semibold">Читалка по умолчанию</h2>
+      <section className="mt-6 paper-card p-4 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Читалка по умолчанию</h2>
         <div className="mt-4"><ReaderSettingsForm value={settings} onChange={setSettings} /></div>
       </section>
 
-      {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <button onClick={() => void save()} disabled={saving} className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 sm:w-auto font-semibold text-white hover:bg-orange-900 disabled:opacity-60">
+      {error && <p className="mt-4 rounded-lg bg-copper/10 p-3 text-sm text-[#8a3a20]">{error}</p>}
+      <button onClick={() => void save()} disabled={saving} className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 sm:w-auto font-semibold text-white hover:bg-forest-deep disabled:opacity-60">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <Check className="h-4 w-4" /> : null}
         {saved ? 'Сохранено' : 'Сохранить'}
       </button>
