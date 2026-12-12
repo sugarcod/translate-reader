@@ -54,7 +54,8 @@ export default function AuthPage() {
       <div className="relative hidden overflow-hidden bg-[#13291f] p-12 text-[#efe6d2] md:flex md:flex-col md:justify-between">
         <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(700px 500px at 20% 10%, rgba(182,129,58,.22), transparent 60%), radial-gradient(600px 600px at 90% 90%, rgba(198,93,59,.18), transparent 60%)' }} />
         {/* astrolabe linework */}
-        <svg viewBox="-200 -200 400 400" className="spin-slow pointer-events-none absolute -right-40 top-1/2 h-[720px] w-[720px] -translate-y-1/2 opacity-[.22]" aria-hidden="true">
+        <div className="pointer-events-none absolute -right-40 top-1/2 h-[720px] w-[720px] -translate-y-1/2 opacity-[.22]">
+        <svg viewBox="-200 -200 400 400" className="spin-slow h-full w-full" aria-hidden="true">
           <g fill="none" stroke="#d9b06a" strokeWidth=".8">
             <circle r="190" /><circle r="172" strokeDasharray="2 5" /><circle r="150" /><circle r="110" /><circle r="62" />
             {Array.from({ length: 24 }, (_, i) => <line key={i} x1="0" y1="-190" x2="0" y2="-172" transform={'rotate(' + i * 15 + ')'} />)}
@@ -63,6 +64,7 @@ export default function AuthPage() {
             <path d="M0 -110 L12 -12 L110 0 L12 12 L0 110 L-12 12 L-110 0 L-12 -12 Z" />
           </g>
         </svg>
+        </div>
         <div className="relative flex items-center gap-3">
           <Emblem className="h-12 w-12" />
           <div>
