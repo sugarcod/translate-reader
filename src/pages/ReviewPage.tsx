@@ -5,10 +5,12 @@ import { supabase } from '../lib/supabase';
 import { SOURCE_LANGUAGES } from '../lib/languages';
 import type { VocabularyItem } from '../lib/types';
 import { nextReview } from '../lib/review';
-import { canSpeak, speak } from '../lib/speech';
+import { canSpeak, speak, ttsPrefsFrom } from '../lib/speech';
+import { useAuth } from '../contexts/AuthContext';
 import Spinner from '../components/Spinner';
 
 export default function ReviewPage() {
+  const { readerSettings } = useAuth();
   const [params] = useSearchParams();
   const lang = params.get('lang');
   const [queue, setQueue] = useState<VocabularyItem[] | null>(null);
@@ -83,7 +85,7 @@ export default function ReviewPage() {
             ) : <span className="mt-8 text-sm text-ink-soft">Нажмите или пробел, чтобы показать перевод</span>}
           </button>
           <div className="mt-6 flex items-center justify-center gap-3">
-            {canSpeak() && <button onClick={() => speak(item.word, item.source_language)} className="grid min-h-[56px] min-w-[56px] place-items-center rounded-full border border-line hover:bg-white"><Volume2 className="h-5 w-5" /></button>}
+            {canSpeak() && <button onClick={() => speak(item.word, item.source_language, ttsPrefsFrom(readerSettings))} className="grid min-h-[56px] min-w-[56px] place-items-center rounded-full border border-line hover:bg-white"><Volume2 className="h-5 w-5" /></button>}
             <button disabled={!revealed} onClick={() => void answer(false)} className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-3 py-4 font-semibold disabled:opacity-40"><RotateCcw className="h-5 w-5" />Повторить</button>
             <button disabled={!revealed} onClick={() => void answer(true)} className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-3 py-4 font-semibold text-white disabled:opacity-40"><Check className="h-5 w-5" />Помню</button>
           </div>

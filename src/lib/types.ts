@@ -5,15 +5,20 @@ export type Theme = 'light' | 'dark' | 'sepia';
 export type ViewMode = 'scroll' | 'paged';
 export type BookStatus = 'uploaded' | 'processing' | 'ready' | 'error';
 
+export type TtsEngine = 'auto' | 'browser' | 'google';
+
 export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   theme: Theme;
   viewMode: ViewMode;
   fontFamily: 'serif' | 'sans';
+  ttsEngine: TtsEngine;
+  ttsRate: number;
+  ttsVoices?: Partial<Record<SourceLanguage, string>>;
 }
 
-export const DEFAULT_READER_SETTINGS: ReaderSettings = { fontSize: 20, lineHeight: 1.7, theme: 'light', viewMode: 'scroll', fontFamily: 'serif' };
+export const DEFAULT_READER_SETTINGS: ReaderSettings = { fontSize: 20, lineHeight: 1.7, theme: 'light', viewMode: 'scroll', fontFamily: 'serif', ttsEngine: 'auto', ttsRate: 1, ttsVoices: {} };
 
 export interface Profile {
   id: string;

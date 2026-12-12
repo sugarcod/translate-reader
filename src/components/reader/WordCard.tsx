@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookmarkCheck, BookmarkPlus, Download, Loader2, Volume2, X } from 'lucide-react';
 import { ANKI_HINT, downloadAnki } from '../../lib/ankiExport';
 import { supabase } from '../../lib/supabase';
-import { canSpeak, speak } from '../../lib/speech';
+import { canSpeak, speak, type TtsPrefs } from '../../lib/speech';
 import type { Book, DictionaryWord } from '../../lib/types';
 import type { Token } from '../../lib/text/tokenize';
 import { stripNiqqud, hasNiqqud } from '../../lib/text/hebrew';
@@ -20,6 +20,7 @@ export interface WordCardProps {
   entry?: DictionaryWord;
   book: Book;
   saved: boolean;
+  tts?: TtsPrefs;
   onToggleSave: () => Promise<void>;
   onClose: () => void;
   onJump: (chapterIndex: number, sentenceId: string) => void;
@@ -31,7 +32,7 @@ function highlight(text: string, word: string) {
   return (<>{text.slice(0, idx)}<mark className="rounded bg-accent-soft px-0.5 text-inherit">{text.slice(idx, idx + word.length)}</mark>{text.slice(idx + word.length)}</>);
 }
 
-export default function WordCard({ token, sentenceId, sentenceText, entry, book, saved, onToggleSave, onClose, onJump }: WordCardProps) {
+export default function WordCard({ token, sentenceId, sentenceText, entry, book, saved, tts, onToggleSave, onClose, onJump }: WordCardProps) {
   const [examples, setExamples] = useState<Example[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [ankiDone, setAnkiDone] = useState(false);
@@ -93,7 +94,7 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
         {entry?.transcription && <span className="rounded-full bg-[var(--r-hl)] px-3 py-1">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
         {entry?.part_of_speech && <span className="rounded-full border border-[var(--r-line)] px-3 py-1 italic text-[var(--r-muted)]">{entry.part_of_speech}</span>}
         {canSpeak() && (
-          <button onClick={() => speak(token.t, book.source_language)} className="flex min-h-[40px] items-center gap-1 rounded-full border border-[var(--r-line)] px-3 py-1 hover:bg-[var(--r-hl)]"><Volume2 className="h-4 w-4" />Произношение</button>
+          <button onClick={() => speak(token.t, book.source_language, tts)} className="flex min-h-[40px] items-center gap-1 rounded-full border border-[var(--r-line)] px-3 py-1 hover:bg-[var(--r-hl)]"><Volume2 className="h-4 w-4" />Произношение</button>
         )}
       </div>
       <section className="mt-6">

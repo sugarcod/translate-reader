@@ -4,11 +4,13 @@ import { Brain, Check, Download, Search, Trash2, Volume2, X } from 'lucide-react
 import { supabase } from '../lib/supabase';
 import { SOURCE_LANGUAGE_CODES, SOURCE_LANGUAGES, type SourceLanguage } from '../lib/languages';
 import type { VocabularyItem } from '../lib/types';
-import { canSpeak, speak } from '../lib/speech';
+import { canSpeak, speak, ttsPrefsFrom } from '../lib/speech';
+import { useAuth } from '../contexts/AuthContext';
 import { ANKI_HINT, downloadAnki } from '../lib/ankiExport';
 import Spinner from '../components/Spinner';
 
 export default function VocabularyPage() {
+  const { readerSettings } = useAuth();
   const [items, setItems] = useState<VocabularyItem[] | null>(null);
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState<SourceLanguage | 'all'>('all');
@@ -147,7 +149,7 @@ export default function VocabularyPage() {
                   <p className="mt-2 text-xs text-ink-soft">{i.book_title ? '📖 ' + i.book_title : ''}{i.review_count ? ' · повторений: ' + i.review_count + ', верно: ' + i.correct_count : ''}</p>
                 </div>
                 <div className="flex shrink-0 flex-col">
-                  {canSpeak() && <button onClick={() => speak(i.word, i.source_language)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-paper-2" title="Произношение"><Volume2 className="h-4 w-4" /></button>}
+                  {canSpeak() && <button onClick={() => speak(i.word, i.source_language, ttsPrefsFrom(readerSettings))} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-paper-2" title="Произношение"><Volume2 className="h-4 w-4" /></button>}
                   <button onClick={() => void remove(i.id)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-ink-soft hover:bg-red-50 hover:text-red-600" title="Удалить"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </li>

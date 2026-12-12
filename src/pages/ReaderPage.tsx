@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, List, Loader2, Maximize2, MessageCircle, Minimize2, Settings2, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, List, Loader2, Maximize2, MessageCircle, Minimize2, Settings2, Square, Volume2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { ensureTranslations, fetchDictionary, translateSentence } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,7 +8,7 @@ import { SOURCE_LANGUAGES } from '../lib/languages';
 import type { Book, Chapter, DictionaryWord, ReaderSettings, Sentence } from '../lib/types';
 import type { Token } from '../lib/text/tokenize';
 import WordPopup, { type TooltipState } from '../components/reader/WordPopup';
-import { speak } from '../lib/speech';
+import { speakText, stopSpeaking, ttsPrefsFrom, useSpeakingKey } from '../lib/speech';
 import { toAnchorRect } from '../lib/popupPlacement';
 import WordCard from '../components/reader/WordCard';
 import ReaderSettingsForm from '../components/ReaderSettingsForm';
@@ -78,6 +78,21 @@ export default function ReaderPage() {
   const restoreTarget = useRef<{ sentence?: number; sentenceId?: string; toEnd?: boolean } | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   const settingsLoaded = useRef(false);
+  const speakingKey = useSpeakingKey();
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const ttsErrorTimer = useRef<number | undefined>(undefined);
+
+  // stop reading aloud when the chapter changes or the reader is left
+  useEffect(() => {
+    stopSpeaking();
+  }, [chapterIndex]);
+  useEffect(
+    () => () => {
+      stopSpeaking();
+      window.clearTimeout(ttsErrorTimer.current);
+    },
+    [],
+  );
 
   const rtl = book ? SOURCE_LANGUAGES[book.source_language].rtl : false;
   const paged = settings.viewMode === 'paged';
@@ -397,6 +412,24 @@ export default function ReaderPage() {
     setSaved((s) => new Set(s).add(n));
   };
 
+  // ── text-to-speech
+  const reportTtsError = (msg: string) => {
+    setTtsError(msg);
+    window.clearTimeout(ttsErrorTimer.current);
+    ttsErrorTimer.current = window.setTimeout(() => setTtsError(null), 5000);
+  };
+  const toggleSpeak = (s: Sentence) => {
+    if (!book) return;
+    if (speakingKey === s.id) {
+      stopSpeaking();
+      return;
+    }
+    setTtsError(null);
+    void speakText(s.text, book.source_language, ttsPrefsFrom(settings), { key: s.id }).then((r) => {
+      if (!r.ok) reportTtsError(r.error ?? 'Не удалось воспроизвести');
+    });
+  };
+
   // ── sentence translation (lazy, cached in DB)
   const toggleTranslation = async (s: Sentence) => {
     const cur = translations[s.id];
@@ -425,7 +458,7 @@ export default function ReaderPage() {
     const tr = translations[s.id];
     return (
       <Fragment key={s.id}>
-        <span className="sentence rounded transition-colors" data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
+        <span className={'sentence rounded transition-colors' + (speakingKey === s.id ? ' bg-[var(--r-hl)]' : '')} data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
           {s.tokens.map((t, i) =>
             t.k === 'w' ? (
               <span key={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={onWordPointerDown} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
@@ -435,6 +468,9 @@ export default function ReaderPage() {
               <Fragment key={i}>{t.t}</Fragment>
             ),
           )}
+          <button onClick={() => toggleSpeak(s)} title={speakingKey === s.id ? 'Остановить' : 'Озвучить предложение'} aria-label={speakingKey === s.id ? 'Остановить озвучку' : 'Озвучить предложение'} className={'sentence-btn mx-0.5 -my-1.5 inline-flex min-h-[36px] min-w-[36px] items-center justify-center align-middle text-[var(--r-muted)] hover:text-accent' + (speakingKey === s.id ? ' open text-accent' : '')} style={{ fontSize: '0.7em' }}>
+            {speakingKey === s.id ? <Square className="h-[1em] w-[1em] animate-pulse fill-current" /> : <Volume2 className="h-[1.1em] w-[1.1em]" />}
+          </button>
           <button onClick={() => void toggleTranslation(s)} title="Перевести предложение" className={'sentence-btn mx-0.5 -my-1.5 inline-flex min-h-[36px] min-w-[36px] items-center justify-center align-middle text-[var(--r-muted)] hover:text-accent' + (tr?.open ? ' open text-accent' : '')} style={{ fontSize: '0.7em' }}>
             <MessageCircle className="h-[1.1em] w-[1.1em]" />
           </button>
@@ -517,7 +553,7 @@ export default function ReaderPage() {
           rtl={rtl}
           saved={!!tooltip.token.n && saved.has(tooltip.token.n)}
           onSave={() => toggleSave({ token: tooltip.token, sentenceText: tooltip.sentenceText })}
-          onSpeak={() => speak(tooltip.token.t, book.source_language)}
+          onSpeak={() => void speakText(tooltip.token.t, book.source_language, ttsPrefsFrom(settings), { key: 'word' })}
           onEnter={cancelClose}
           onLeave={scheduleClose}
           onClose={() => setTooltip(null)}
@@ -536,6 +572,7 @@ export default function ReaderPage() {
           sentenceText={card.sentenceText}
           entry={card.token.n ? dict.get(card.token.n) : undefined}
           book={book}
+          tts={ttsPrefsFrom(settings)}
           saved={!!card.token.n && saved.has(card.token.n)}
           onToggleSave={() => toggleSave({ token: card.token, sentenceText: card.sentenceText })}
           onClose={() => setCard(null)}
@@ -544,6 +581,10 @@ export default function ReaderPage() {
             openChapter(ci, { sentenceId: sid });
           }}
         />
+      )}
+
+      {ttsError && (
+        <div role="alert" className="fade-up fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-md rounded-2xl bg-red-700 px-4 py-3 text-sm text-white shadow-2xl">{ttsError}</div>
       )}
 
       {panel && (
@@ -566,7 +607,7 @@ export default function ReaderPage() {
                 ))}
               </ol>
             ) : (
-              <ReaderSettingsForm value={settings} onChange={changeSettings} />
+              <ReaderSettingsForm value={settings} onChange={changeSettings} ttsLang={book.source_language} />
             )}
           </aside>
         </div>
