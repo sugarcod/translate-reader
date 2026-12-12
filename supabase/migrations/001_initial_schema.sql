@@ -380,3 +380,15 @@ drop policy if exists "covers_bucket_delete_own" on storage.objects;
 create policy "covers_bucket_delete_own" on storage.objects
   for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ── Table privileges for authenticated role ─────────────────────────────────
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.profiles,
+  public.books,
+  public.chapters,
+  public.sentences,
+  public.dictionary_words,
+  public.sentence_translations,
+  public.user_vocabulary
+to authenticated;
