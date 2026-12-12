@@ -54,13 +54,13 @@ export default function ReviewPage() {
   const rtl = item?.source_language === 'he';
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl pb-6">
       <div className="flex items-center justify-between">
-        <Link to="/vocabulary" className="flex items-center gap-2 text-sm text-ink-soft hover:text-ink"><ArrowLeft className="h-4 w-4" />Словарь</Link>
-        <label className="flex items-center gap-2 text-sm text-ink-soft"><input type="checkbox" checked={showContext} onChange={(e) => setShowContext(e.target.checked)} className="accent-orange-800" />Показывать контекст</label>
+        <Link to="/vocabulary" className="flex min-h-[44px] items-center gap-2 text-sm text-ink-soft hover:text-ink"><ArrowLeft className="h-4 w-4" />Словарь</Link>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-soft"><input type="checkbox" checked={showContext} onChange={(e) => setShowContext(e.target.checked)} className="accent-orange-800" />Показывать контекст</label>
       </div>
       {!item ? (
-        <div className="mt-16 rounded-3xl border border-line bg-white p-10 text-center">
+        <div className="mt-16 rounded-3xl border border-line bg-white p-6 text-center sm:p-10">
           <p className="text-5xl">🎉</p>
           <p className="mt-4 font-serif text-2xl font-semibold">{queue.length ? 'Сессия завершена!' : 'Пока нечего повторять'}</p>
           {queue.length > 0 && <p className="mt-2 text-ink-soft">Помню: {stats.ok} · Повторить: {stats.again}</p>}
@@ -70,9 +70,9 @@ export default function ReviewPage() {
         <>
           <div className="mt-6 h-1.5 rounded-full bg-paper-2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: (index / queue.length) * 100 + '%' }} /></div>
           <p className="mt-2 text-center text-xs text-ink-soft">{index + 1} из {queue.length}</p>
-          <button onClick={() => setRevealed(true)} className="mt-6 flex min-h-[320px] w-full flex-col items-center justify-center rounded-3xl border border-line bg-white p-8 text-center shadow-sm transition hover:shadow-md">
+          <button onClick={() => setRevealed(true)} className="mt-6 flex min-h-[300px] w-full flex-col items-center justify-center rounded-3xl border border-line bg-white p-5 sm:min-h-[320px] sm:p-8 text-center shadow-sm transition hover:shadow-md">
             <span className="text-sm text-ink-soft">{SOURCE_LANGUAGES[item.source_language].flag} {SOURCE_LANGUAGES[item.source_language].name}</span>
-            <span className={'mt-4 text-4xl font-semibold ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-serif')} dir={rtl ? 'rtl' : 'ltr'}>{item.word}</span>
+            <span className={'mt-4 break-words text-3xl font-semibold sm:text-4xl ' + (rtl ? 'font-[family-name:var(--font-hebrew)]' : 'font-serif')} dir={rtl ? 'rtl' : 'ltr'}>{item.word}</span>
             {item.transcription && <span className="mt-2 text-ink-soft">[{item.transcription.replace(/^\/|\/$/g, '')}]</span>}
             {showContext && item.context_sentence && <span className="mt-5 font-serif text-sm italic text-ink-soft" dir={rtl ? 'rtl' : 'ltr'}>«{item.context_sentence}»</span>}
             {revealed ? (
@@ -83,9 +83,9 @@ export default function ReviewPage() {
             ) : <span className="mt-8 text-sm text-ink-soft">Нажмите или пробел, чтобы показать перевод</span>}
           </button>
           <div className="mt-6 flex items-center justify-center gap-3">
-            {canSpeak() && <button onClick={() => speak(item.word, item.source_language)} className="rounded-full border border-line p-3 hover:bg-white"><Volume2 className="h-5 w-5" /></button>}
-            <button disabled={!revealed} onClick={() => void answer(false)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-4 font-semibold disabled:opacity-40"><RotateCcw className="h-5 w-5" />Повторить</button>
-            <button disabled={!revealed} onClick={() => void answer(true)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 py-4 font-semibold text-white disabled:opacity-40"><Check className="h-5 w-5" />Помню</button>
+            {canSpeak() && <button onClick={() => speak(item.word, item.source_language)} className="grid min-h-[56px] min-w-[56px] place-items-center rounded-full border border-line hover:bg-white"><Volume2 className="h-5 w-5" /></button>}
+            <button disabled={!revealed} onClick={() => void answer(false)} className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-3 py-4 font-semibold disabled:opacity-40"><RotateCcw className="h-5 w-5" />Повторить</button>
+            <button disabled={!revealed} onClick={() => void answer(true)} className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-3 py-4 font-semibold text-white disabled:opacity-40"><Check className="h-5 w-5" />Помню</button>
           </div>
         </>
       )}

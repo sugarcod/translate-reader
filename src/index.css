@@ -14,6 +14,9 @@
 }
 
 html, body, #root { min-height: 100%; }
+html, body { overflow-x: clip; }
+button, select { touch-action: manipulation; }
+@media (hover: none) { .word:hover { background: transparent; } .word.active { background: var(--r-hl); } }
 body {
   margin: 0;
   background: var(--color-paper);

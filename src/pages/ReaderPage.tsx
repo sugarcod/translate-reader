@@ -7,7 +7,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { SOURCE_LANGUAGES } from '../lib/languages';
 import type { Book, Chapter, DictionaryWord, ReaderSettings, Sentence } from '../lib/types';
 import type { Token } from '../lib/text/tokenize';
-import WordTooltip, { type TooltipState } from '../components/reader/WordTooltip';
+import WordPopup, { type TooltipState } from '../components/reader/WordPopup';
+import { speak } from '../lib/speech';
+import { toAnchorRect } from '../lib/popupPlacement';
 import WordCard from '../components/reader/WordCard';
 import ReaderSettingsForm from '../components/ReaderSettingsForm';
 import Spinner from '../components/Spinner';
@@ -25,8 +27,11 @@ interface CardState {
   sentenceText: string;
 }
 
-const HOVER_DELAY = 300;
-const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
+const HOVER_DELAY = 300; // first popup opens after 300ms of hovering
+const SWITCH_DELAY = 120; // moving between words while a popup is open
+const CLOSE_GRACE = 250; // popup stays alive this long after the cursor leaves
+const NARROW = 640;
+const initialPointer = () => (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches ? 'touch' : 'mouse');
 
 async function loadSentences(bookId: string, chapterIndex: number): Promise<Sentence[]> {
   const out: Sentence[] = [];
@@ -66,8 +71,9 @@ export default function ReaderPage() {
   const [pageCount, setPageCount] = useState(1);
   const [progress, setProgress] = useState(0);
 
-  const hoverTimer = useRef<number | undefined>(undefined);
-  const hideTimer = useRef<number | undefined>(undefined);
+  const openTimerRef = useRef<number | undefined>(undefined);
+  const closeTimerRef = useRef<number | undefined>(undefined);
+  const pointerTypeRef = useRef<string>(initialPointer());
   const pagedRef = useRef<HTMLDivElement>(null);
   const restoreTarget = useRef<{ sentence?: number; sentenceId?: string; toEnd?: boolean } | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -192,7 +198,7 @@ export default function ReaderPage() {
   useEffect(() => {
     if (paged) return;
     const onScroll = () => {
-      setTooltip(null);
+      setTooltip((t) => (t?.mode === 'popover' ? null : t));
       schedulePositionSave();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -310,34 +316,51 @@ export default function ReaderPage() {
   });
 
   // ── word interactions
-  const showTooltip = (token: Token, sentenceId: string, el: HTMLElement) => {
-    window.clearTimeout(hideTimer.current);
-    setTooltip({ token, sentenceId, rect: el.getBoundingClientRect() });
+  const sheetMode = () => pointerTypeRef.current === 'touch' || window.innerWidth < NARROW;
+  const cancelClose = () => window.clearTimeout(closeTimerRef.current);
+  const cancelOpen = () => window.clearTimeout(openTimerRef.current);
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimerRef.current = window.setTimeout(() => setTooltip((t) => (t?.mode === 'popover' ? null : t)), CLOSE_GRACE);
   };
-  const onWordEnter = (token: Token, sentenceId: string, e: React.MouseEvent<HTMLElement>) => {
-    if (isTouch()) return;
+  const openPopup = (token: Token, s: Sentence, el: HTMLElement, mode: 'popover' | 'sheet') => {
+    cancelClose();
+    setTooltip({ token, sentenceId: s.id, sentenceText: s.text, rect: toAnchorRect(el.getBoundingClientRect()), mode });
+  };
+  const onWordPointerDown = (e: React.PointerEvent) => {
+    pointerTypeRef.current = e.pointerType || 'mouse';
+  };
+  const onWordEnter = (token: Token, s: Sentence, e: React.MouseEvent<HTMLElement>) => {
+    if (sheetMode()) return;
     const el = e.currentTarget;
-    window.clearTimeout(hoverTimer.current);
-    hoverTimer.current = window.setTimeout(() => showTooltip(token, sentenceId, el), HOVER_DELAY);
+    cancelClose();
+    cancelOpen();
+    if (tooltip?.mode === 'popover' && tooltip.token === token) return; // same word: just keep it
+    openTimerRef.current = window.setTimeout(() => openPopup(token, s, el, 'popover'), tooltip ? SWITCH_DELAY : HOVER_DELAY);
   };
   const onWordLeave = () => {
-    window.clearTimeout(hoverTimer.current);
-    hideTimer.current = window.setTimeout(() => setTooltip(null), 200);
+    cancelOpen();
+    if (tooltip?.mode === 'popover') scheduleClose();
   };
   const onWordClick = (token: Token, s: Sentence, e: React.MouseEvent<HTMLElement>) => {
     e.stopPropagation();
-    window.clearTimeout(hoverTimer.current);
-    if (isTouch() && (!tooltip || tooltip.token !== token)) {
-      showTooltip(token, s.id, e.currentTarget);
+    cancelOpen();
+    cancelClose();
+    if (sheetMode()) {
+      openPopup(token, s, e.currentTarget, 'sheet'); // touch / narrow screen: bottom sheet immediately
       return;
     }
     setTooltip(null);
     setCard({ token, sentenceId: s.id, sentenceText: s.text });
   };
+  useEffect(() => () => {
+    window.clearTimeout(openTimerRef.current);
+    window.clearTimeout(closeTimerRef.current);
+  }, []);
 
-  const toggleSave = async () => {
-    if (!card || !book || !user || !card.token.n) return;
-    const n = card.token.n;
+  const toggleSave = async (target: { token: Token; sentenceText: string }) => {
+    if (!book || !user || !target.token.n) return;
+    const n = target.token.n;
     if (saved.has(n)) {
       await supabase.from('user_vocabulary').delete().eq('word_normalized', n).eq('source_language', book.source_language).eq('target_language', targetLanguage);
       setSaved((s) => {
@@ -352,9 +375,9 @@ export default function ReaderPage() {
       {
         user_id: user.id,
         dictionary_word_id: entry?.id ?? null,
-        word: card.token.t,
+        word: target.token.t,
         word_normalized: n,
-        lemma: card.token.l ?? n,
+        lemma: target.token.l ?? n,
         word_no_niqqud: book.source_language === 'he' ? n : null,
         source_language: book.source_language,
         target_language: targetLanguage,
@@ -363,7 +386,7 @@ export default function ReaderPage() {
         part_of_speech: entry?.part_of_speech ?? null,
         book_id: book.id,
         book_title: book.title,
-        context_sentence: card.sentenceText,
+        context_sentence: target.sentenceText,
       },
       { onConflict: 'user_id,source_language,target_language,word_normalized' },
     );
@@ -396,7 +419,7 @@ export default function ReaderPage() {
   if (book.status !== 'ready') return <div className="p-10 text-center"><p className="font-serif text-2xl">Книга ещё обрабатывается</p><Link to="/" className="mt-4 inline-block text-accent underline">В библиотеку</Link></div>;
 
   const fontFamily = rtl ? 'var(--font-hebrew)' : settings.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
-  const textStyle: React.CSSProperties = { fontSize: settings.fontSize, lineHeight: settings.lineHeight, fontFamily };
+  const textStyle: React.CSSProperties = { fontSize: 'min(' + settings.fontSize + 'px, 7.5vw)', lineHeight: settings.lineHeight, fontFamily };
 
   const renderSentence = (s: Sentence) => {
     const tr = translations[s.id];
@@ -405,14 +428,14 @@ export default function ReaderPage() {
         <span className="sentence rounded transition-colors" data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
           {s.tokens.map((t, i) =>
             t.k === 'w' ? (
-              <span key={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onMouseEnter={(e) => onWordEnter(t, s.id, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
+              <span key={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={onWordPointerDown} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
                 {t.t}
               </span>
             ) : (
               <Fragment key={i}>{t.t}</Fragment>
             ),
           )}
-          <button onClick={() => void toggleTranslation(s)} title="Перевести предложение" className={'sentence-btn mx-1 inline-flex translate-y-[-1px] items-center align-middle text-[var(--r-muted)] hover:text-accent' + (tr?.open ? ' open text-accent' : '')} style={{ fontSize: '0.7em' }}>
+          <button onClick={() => void toggleTranslation(s)} title="Перевести предложение" className={'sentence-btn mx-0.5 -my-1.5 inline-flex min-h-[36px] min-w-[36px] items-center justify-center align-middle text-[var(--r-muted)] hover:text-accent' + (tr?.open ? ' open text-accent' : '')} style={{ fontSize: '0.7em' }}>
             <MessageCircle className="h-[1.1em] w-[1.1em]" />
           </button>
         </span>
@@ -431,33 +454,33 @@ export default function ReaderPage() {
       {paragraphs.map((p, i) => <p key={i} dir={rtl ? 'rtl' : 'ltr'} className="mb-[0.9em] indent-[1.5em]">{p.map(renderSentence)}</p>)}
       {!paged && chapterIndex !== null && (
         <div className="mt-12 flex items-center justify-between gap-3 border-t border-[var(--r-line)] pt-6 font-sans text-sm">
-          <button disabled={chapterIndex === 0} onClick={() => openChapter(chapterIndex - 1)} className="flex items-center gap-1 rounded-full px-4 py-2 hover:bg-[var(--r-hl)] disabled:opacity-30"><ChevronLeft className="h-4 w-4" />Предыдущая</button>
+          <button disabled={chapterIndex === 0} onClick={() => openChapter(chapterIndex - 1)} className="flex min-h-[44px] items-center gap-1 rounded-full px-4 py-2 hover:bg-[var(--r-hl)] disabled:opacity-30"><ChevronLeft className="h-4 w-4" />Предыдущая</button>
           <span className="text-[var(--r-muted)]">{chapterIndex + 1} / {chapters.length}</span>
-          <button disabled={chapterIndex >= chapters.length - 1} onClick={() => openChapter(chapterIndex + 1)} className="flex items-center gap-1 rounded-full px-4 py-2 hover:bg-[var(--r-hl)] disabled:opacity-30">Следующая<ChevronRight className="h-4 w-4" /></button>
+          <button disabled={chapterIndex >= chapters.length - 1} onClick={() => openChapter(chapterIndex + 1)} className="flex min-h-[44px] items-center gap-1 rounded-full px-4 py-2 hover:bg-[var(--r-hl)] disabled:opacity-30">Следующая<ChevronRight className="h-4 w-4" /></button>
         </div>
       )}
     </>
   );
 
   return (
-    <div className="reader-surface min-h-screen" data-theme={settings.theme} onClick={() => isTouch() && setTooltip(null)}>
+    <div className="reader-surface min-h-screen" data-theme={settings.theme} onClick={() => setTooltip(null)}>
       {!focus && (
         <header className="sticky top-0 z-30 border-b border-[var(--r-line)] bg-[var(--r-bg)]/95 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
-            <Link to="/" className="rounded-full p-2 hover:bg-[var(--r-hl)]" title="В библиотеку"><ArrowLeft className="h-5 w-5" /></Link>
-            <button onClick={() => setPanel(panel === 'chapters' ? null : 'chapters')} className="rounded-full p-2 hover:bg-[var(--r-hl)]" title="Оглавление"><List className="h-5 w-5" /></button>
+          <div className="mx-auto flex h-14 max-w-5xl items-center gap-0.5 px-1 sm:gap-2 sm:px-3">
+            <Link to="/" className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="В библиотеку"><ArrowLeft className="h-5 w-5" /></Link>
+            <button onClick={() => setPanel(panel === 'chapters' ? null : 'chapters')} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="Оглавление"><List className="h-5 w-5" /></button>
             <div className="min-w-0 flex-1 text-center">
               <p className="truncate font-serif text-sm font-semibold" dir="auto">{book.title}</p>
               <p className="truncate text-xs text-[var(--r-muted)]" dir="auto">{chapter?.title}</p>
             </div>
-            <button onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="rounded-full p-2 hover:bg-[var(--r-hl)]" title="Настройки"><Settings2 className="h-5 w-5" /></button>
-            <button onClick={() => { setFocus(true); setPanel(null); }} className="rounded-full p-2 hover:bg-[var(--r-hl)]" title="Режим фокуса"><Maximize2 className="h-5 w-5" /></button>
+            <button onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="Настройки"><Settings2 className="h-5 w-5" /></button>
+            <button onClick={() => { setFocus(true); setPanel(null); }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]" title="Режим фокуса"><Maximize2 className="h-5 w-5" /></button>
           </div>
           <div className="h-0.5 bg-[var(--r-line)]"><div className="h-full bg-accent transition-all" style={{ width: progress + '%' }} /></div>
         </header>
       )}
       {focus && (
-        <button onClick={() => setFocus(false)} title="Выйти из режима фокуса (Esc)" className="fixed right-3 top-3 z-30 rounded-full bg-[var(--r-hl)]/80 p-2 opacity-40 transition hover:opacity-100"><Minimize2 className="h-4 w-4" /></button>
+        <button onClick={() => setFocus(false)} title="Выйти из режима фокуса (Esc)" className="fixed right-3 top-3 z-30 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--r-hl)]/80 opacity-50 transition hover:opacity-100"><Minimize2 className="h-4 w-4" /></button>
       )}
 
       {paged ? (
@@ -466,7 +489,7 @@ export default function ReaderPage() {
             ref={pagedRef}
             className="paged-container overflow-hidden"
             dir="ltr"
-            style={{ height: focus ? 'calc(100vh - 4rem)' : 'calc(100vh - 8.5rem)', marginTop: '1.5rem' }}
+            style={{ height: focus ? 'calc(100dvh - 4rem)' : 'calc(100dvh - 8.5rem)', marginTop: '1.5rem' }}
           >
             <div dir="ltr" lang={book.source_language} style={{ ...textStyle, height: '100%', columnCount: 1, columnGap: 0, columnFill: 'auto' }}>
               {content}
@@ -474,28 +497,33 @@ export default function ReaderPage() {
           </div>
           <button onClick={rtl ? nextPage : prevPage} className="absolute left-0 top-1/2 hidden -translate-y-1/2 rounded-full p-2 text-[var(--r-muted)] hover:bg-[var(--r-hl)] sm:block" title="Назад"><ChevronLeft className="h-6 w-6" /></button>
           <button onClick={rtl ? prevPage : nextPage} className="absolute right-0 top-1/2 hidden -translate-y-1/2 rounded-full p-2 text-[var(--r-muted)] hover:bg-[var(--r-hl)] sm:block" title="Вперёд"><ChevronRight className="h-6 w-6" /></button>
-          <div className="flex items-center justify-between py-2 font-sans text-xs text-[var(--r-muted)]">
-            <button onClick={prevPage} className="rounded-full px-3 py-1 hover:bg-[var(--r-hl)] sm:hidden">‹</button>
+          <div className="flex items-center justify-between py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] font-sans text-xs text-[var(--r-muted)]">
+            <button onClick={prevPage} className="min-h-[44px] min-w-[56px] rounded-full px-3 text-2xl hover:bg-[var(--r-hl)] sm:hidden">‹</button>
             <span className="mx-auto">стр. {page + 1} из {pageCount} · глава {(chapterIndex ?? 0) + 1}/{chapters.length}</span>
-            <button onClick={nextPage} className="rounded-full px-3 py-1 hover:bg-[var(--r-hl)] sm:hidden">›</button>
+            <button onClick={nextPage} className="min-h-[44px] min-w-[56px] rounded-full px-3 text-2xl hover:bg-[var(--r-hl)] sm:hidden">›</button>
           </div>
         </div>
       ) : (
-        <article dir={rtl ? 'rtl' : 'ltr'} lang={book.source_language} style={textStyle} className="mx-auto max-w-2xl px-5 pb-32 pt-10 sm:px-8">
+        <article dir={rtl ? 'rtl' : 'ltr'} lang={book.source_language} style={textStyle} className="mx-auto max-w-2xl px-4 pb-32 pt-8 sm:px-8 sm:pt-10">
           {content}
         </article>
       )}
 
       {tooltip && (
-        <WordTooltip
+        <WordPopup
+          key={tooltip.sentenceId + ':' + tooltip.rect.left + ':' + tooltip.rect.top + ':' + tooltip.mode}
           state={tooltip}
           entry={tooltip.token.n ? dict.get(tooltip.token.n) : undefined}
           rtl={rtl}
-          onEnter={() => window.clearTimeout(hideTimer.current)}
-          onLeave={onWordLeave}
+          saved={!!tooltip.token.n && saved.has(tooltip.token.n)}
+          onSave={() => toggleSave({ token: tooltip.token, sentenceText: tooltip.sentenceText })}
+          onSpeak={() => speak(tooltip.token.t, book.source_language)}
+          onEnter={cancelClose}
+          onLeave={scheduleClose}
+          onClose={() => setTooltip(null)}
           onMore={() => {
-            const s = sentences?.find((x) => x.id === tooltip.sentenceId);
-            setCard({ token: tooltip.token, sentenceId: tooltip.sentenceId, sentenceText: s?.text ?? '' });
+            setCard({ token: tooltip.token, sentenceId: tooltip.sentenceId, sentenceText: tooltip.sentenceText });
+            cancelClose();
             setTooltip(null);
           }}
         />
@@ -509,7 +537,7 @@ export default function ReaderPage() {
           entry={card.token.n ? dict.get(card.token.n) : undefined}
           book={book}
           saved={!!card.token.n && saved.has(card.token.n)}
-          onToggleSave={toggleSave}
+          onToggleSave={() => toggleSave({ token: card.token, sentenceText: card.sentenceText })}
           onClose={() => setCard(null)}
           onJump={(ci, sid) => {
             setCard(null);
@@ -523,13 +551,13 @@ export default function ReaderPage() {
           <aside onClick={(e) => e.stopPropagation()} className={'reader-surface fade-up absolute bottom-0 top-0 w-[86%] max-w-sm overflow-y-auto border-[var(--r-line)] p-5 shadow-2xl ' + (panel === 'chapters' ? 'left-0 border-r' : 'right-0 border-l')} data-theme={settings.theme}>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-serif text-xl font-semibold">{panel === 'chapters' ? 'Оглавление' : 'Настройки чтения'}</h3>
-              <button onClick={() => setPanel(null)} className="rounded-full p-2 hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
+              <button onClick={() => setPanel(null)} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
             </div>
             {panel === 'chapters' ? (
               <ol className="space-y-1">
                 {chapters.map((c) => (
                   <li key={c.id}>
-                    <button onClick={() => openChapter(c.chapter_index)} className={'flex w-full items-baseline gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--r-hl)] ' + (c.chapter_index === chapterIndex ? 'bg-[var(--r-hl)] font-semibold' : '')}>
+                    <button onClick={() => openChapter(c.chapter_index)} className={'flex min-h-[44px] w-full items-baseline gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-[var(--r-hl)] ' + (c.chapter_index === chapterIndex ? 'bg-[var(--r-hl)] font-semibold' : '')}>
                       <span className="w-6 shrink-0 text-xs text-[var(--r-muted)]">{c.chapter_index + 1}</span>
                       <span className="flex-1" dir="auto">{c.title}</span>
                       <span className="text-xs text-[var(--r-muted)]">{c.word_count}</span>

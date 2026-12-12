@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BookmarkCheck, BookmarkPlus, Loader2, Volume2, X } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, Download, Loader2, Volume2, X } from 'lucide-react';
+import { ANKI_HINT, downloadAnki } from '../../lib/ankiExport';
 import { supabase } from '../../lib/supabase';
 import { canSpeak, speak } from '../../lib/speech';
 import type { Book, DictionaryWord } from '../../lib/types';
@@ -33,6 +34,7 @@ function highlight(text: string, word: string) {
 export default function WordCard({ token, sentenceId, sentenceText, entry, book, saved, onToggleSave, onClose, onJump }: WordCardProps) {
   const [examples, setExamples] = useState<Example[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ankiDone, setAnkiDone] = useState(false);
   const rtl = book.source_language === 'he';
   const lemma = token.l ?? token.n ?? token.t;
 
@@ -49,6 +51,24 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
     };
   }, [book.id, token.n, token.l, sentenceId]);
 
+  const exportAnki = () => {
+    downloadAnki([
+      {
+        word: token.t,
+        lemma,
+        word_no_niqqud: book.source_language === 'he' ? token.n ?? null : null,
+        source_language: book.source_language,
+        translations: entry?.translations ?? [],
+        transcription: entry?.transcription,
+        part_of_speech: entry?.part_of_speech,
+        context_sentence: sentenceText,
+        book_title: book.title,
+      },
+    ]);
+    setAnkiDone(true);
+    setTimeout(() => setAnkiDone(false), 5000);
+  };
+
   const toggle = async () => {
     setBusy(true);
     try {
@@ -59,7 +79,7 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
   };
 
   return (
-    <aside className="fade-up fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-[var(--r-line)] bg-[var(--r-bg)] p-6 text-[var(--r-fg)] shadow-2xl md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:max-h-none md:w-[400px] md:rounded-none md:border-l md:border-t-0">
+    <aside className="fade-up fixed inset-x-0 bottom-0 z-50 h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[var(--r-line)] bg-[var(--r-bg)] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[var(--r-fg)] shadow-2xl md:inset-x-auto md:bottom-0 md:right-0 md:top-0 md:h-auto md:max-h-none md:w-[400px] md:rounded-none md:border-l md:border-t-0 md:p-6">
       <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--r-line)] md:hidden" />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" dir={rtl ? 'rtl' : 'ltr'}>
@@ -67,13 +87,13 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
           {lemma !== (token.n ?? token.t) && <p className="mt-1 text-sm text-[var(--r-muted)]">лемма: <span className="font-medium text-[var(--r-fg)]">{lemma}</span></p>}
           {rtl && hasNiqqud(token.t) && <p className="mt-1 text-sm text-[var(--r-muted)]">без огласовок: <span className="font-medium text-[var(--r-fg)]">{stripNiqqud(token.t)}</span></p>}
         </div>
-        <button onClick={onClose} className="rounded-full p-2 hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
+        <button onClick={onClose} className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full hover:bg-[var(--r-hl)]"><X className="h-5 w-5" /></button>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         {entry?.transcription && <span className="rounded-full bg-[var(--r-hl)] px-3 py-1">[{entry.transcription.replace(/^\/|\/$/g, '')}]</span>}
         {entry?.part_of_speech && <span className="rounded-full border border-[var(--r-line)] px-3 py-1 italic text-[var(--r-muted)]">{entry.part_of_speech}</span>}
         {canSpeak() && (
-          <button onClick={() => speak(token.t, book.source_language)} className="flex items-center gap-1 rounded-full border border-[var(--r-line)] px-3 py-1 hover:bg-[var(--r-hl)]"><Volume2 className="h-4 w-4" />Произношение</button>
+          <button onClick={() => speak(token.t, book.source_language)} className="flex min-h-[40px] items-center gap-1 rounded-full border border-[var(--r-line)] px-3 py-1 hover:bg-[var(--r-hl)]"><Volume2 className="h-4 w-4" />Произношение</button>
         )}
       </div>
       <section className="mt-6">
@@ -86,10 +106,12 @@ export default function WordCard({ token, sentenceId, sentenceText, entry, book,
           ) : <p className="mt-2 text-[var(--r-muted)]">Перевод не найден</p>
         ) : <p className="mt-2 flex items-center gap-2 text-[var(--r-muted)]"><Loader2 className="h-4 w-4 animate-spin" />Загружаем перевод…</p>}
       </section>
-      <button onClick={() => void toggle()} disabled={busy} className={'mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition ' + (saved ? 'border border-emerald-600 text-emerald-700' : 'bg-accent text-white hover:bg-orange-900')}>
+      <button onClick={() => void toggle()} disabled={busy} className={'mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition ' + (saved ? 'border border-emerald-600 text-emerald-700' : 'bg-accent text-white hover:bg-orange-900')}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <BookmarkCheck className="h-5 w-5" /> : <BookmarkPlus className="h-5 w-5" />}
         {saved ? 'В словаре' : 'Добавить в словарь'}
       </button>
+      <button onClick={exportAnki} className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--r-line)] px-4 py-2 text-sm font-medium hover:bg-[var(--r-hl)]"><Download className="h-4 w-4" />В Anki</button>
+      {ankiDone && <p className="mt-2 text-center text-xs text-[var(--r-muted)]">{ANKI_HINT}</p>}
       <section className="mt-6">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--r-muted)]">В этом предложении</h3>
         <p className="mt-2 font-serif leading-relaxed" dir={rtl ? 'rtl' : 'ltr'}>{highlight(sentenceText, token.t)}</p>

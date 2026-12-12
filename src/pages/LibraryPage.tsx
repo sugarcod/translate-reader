@@ -76,9 +76,9 @@ export default function LibraryPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-ink-soft">Моя библиотека</p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold">Книги</h1>
+          <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">Книги</h1>
         </div>
-        <button onClick={() => setShowUpload(true)} className="flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-semibold text-white shadow-sm hover:bg-orange-900">
+        <button onClick={() => setShowUpload(true)} className="flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-semibold text-white shadow-sm hover:bg-orange-900">
           <BookPlus className="h-5 w-5" />Добавить книгу
         </button>
       </div>
@@ -98,22 +98,24 @@ export default function LibraryPage() {
       <div className="mt-6 flex flex-col gap-3 md:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по названию или автору" className="w-full rounded-full border border-line bg-white py-2.5 pl-10 pr-4 outline-none focus:border-accent" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по названию или автору" className="min-h-[44px] w-full rounded-full border border-line bg-white py-2.5 pl-10 pr-4 outline-none focus:border-accent" />
         </div>
-        <select value={lang} onChange={(e) => setLang(e.target.value as SourceLanguage | 'all')} className="rounded-full border border-line bg-white px-4 py-2.5">
+        <div className="grid grid-cols-2 gap-2 md:flex md:gap-3">
+        <select value={lang} onChange={(e) => setLang(e.target.value as SourceLanguage | 'all')} className="min-h-[44px] w-full min-w-0 rounded-full border border-line bg-white px-4 py-2.5">
           <option value="all">Все языки</option>
           {SOURCE_LANGUAGE_CODES.map((c) => <option key={c} value={c}>{SOURCE_LANGUAGES[c].flag} {SOURCE_LANGUAGES[c].name}</option>)}
         </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value as BookStatus | 'all')} className="rounded-full border border-line bg-white px-4 py-2.5">
+        <select value={status} onChange={(e) => setStatus(e.target.value as BookStatus | 'all')} className="min-h-[44px] w-full min-w-0 rounded-full border border-line bg-white px-4 py-2.5">
           <option value="all">Любой статус</option>
           {(Object.keys(STATUS_LABELS) as BookStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded-full border border-line bg-white px-4 py-2.5">
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="col-span-2 min-h-[44px] w-full min-w-0 md:col-span-1 rounded-full border border-line bg-white px-4 py-2.5">
           <option value="date">По дате добавления</option>
           <option value="recent">Недавно читали</option>
           <option value="title">По названию</option>
           <option value="progress">По прогрессу</option>
         </select>
+      </div>
       </div>
 
       {books === null ? (
@@ -124,7 +126,7 @@ export default function LibraryPage() {
           <p className="mt-2 text-ink-soft">{books.length ? 'Попробуйте изменить фильтры.' : 'Загрузите первую книгу на английском, немецком, французском или иврите.'}</p>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-5">
           {visible.map((book) => {
             const job = jobs[book.id];
             const progress = job?.progress ?? book.processing_progress;
@@ -151,7 +153,7 @@ export default function LibraryPage() {
                     <p className="line-clamp-2 font-serif font-semibold leading-snug" dir="auto">{book.title}</p>
                     <p className="truncate text-sm text-ink-soft" dir="auto">{book.author || 'Автор не указан'}</p>
                   </div>
-                  <button onClick={() => void remove(book)} disabled={deleting === book.id} title="Удалить" className="shrink-0 rounded-full p-1.5 text-ink-soft opacity-60 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100">
+                  <button onClick={() => void remove(book)} disabled={deleting === book.id} title="Удалить" className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full text-ink-soft opacity-60 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100">
                     {deleting === book.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
                 </div>
@@ -166,7 +168,7 @@ export default function LibraryPage() {
                   </div>
                 )}
                 {(book.status === 'error' || stalled) && (
-                  <button onClick={() => void start(book).then(load)} className="mt-2 flex items-center gap-1 text-sm font-semibold text-accent hover:underline">
+                  <button onClick={() => void start(book).then(load)} className="mt-2 flex min-h-[44px] items-center gap-1 text-sm font-semibold text-accent hover:underline">
                     <RotateCw className="h-3.5 w-3.5" />Повторить обработку
                   </button>
                 )}

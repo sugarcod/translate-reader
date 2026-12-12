@@ -59,10 +59,10 @@ export default function UploadBookModal({ onClose, onCreated }: { onClose: () =>
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm md:items-center md:p-4" onClick={onClose}>
-      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)} className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-paper p-6 shadow-2xl md:rounded-3xl">
+      <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)} className="fade-up max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:p-6 md:rounded-3xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="font-serif text-2xl font-semibold">Новая книга</h2>
-          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-paper-2"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full hover:bg-paper-2"><X className="h-5 w-5" /></button>
         </div>
         <label
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
@@ -77,16 +77,16 @@ export default function UploadBookModal({ onClose, onCreated }: { onClose: () =>
         </label>
         <div className="mt-5 space-y-3">
           <label className="block text-sm font-medium">Название
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-accent" />
+            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white min-h-[44px] px-4 py-2.5 outline-none focus:border-accent" />
           </label>
           <label className="block text-sm font-medium">Автор
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-accent" />
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white min-h-[44px] px-4 py-2.5 outline-none focus:border-accent" />
           </label>
           <div>
             <span className="text-sm font-medium">Язык книги</span>
-            <div className="mt-1 grid grid-cols-4 gap-2">
+            <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {SOURCE_LANGUAGE_CODES.map((code) => (
-                <button type="button" key={code} onClick={() => setLanguage(code)} className={'rounded-xl border px-2 py-2 text-sm transition ' + (language === code ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-white hover:border-accent')}>
+                <button type="button" key={code} onClick={() => setLanguage(code)} className={'min-h-[44px] rounded-xl border px-2 py-2 text-sm transition ' + (language === code ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-white hover:border-accent')}>
                   <span className="text-lg">{SOURCE_LANGUAGES[code].flag}</span><br />{SOURCE_LANGUAGES[code].name}
                 </button>
               ))}
@@ -99,7 +99,7 @@ export default function UploadBookModal({ onClose, onCreated }: { onClose: () =>
           </label>
         </div>
         {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <button disabled={!file || busy} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-white hover:bg-orange-900 disabled:opacity-50">
+        <button disabled={!file || busy} className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-white hover:bg-orange-900 disabled:opacity-50">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}Загрузить и обработать
         </button>
       </form>
