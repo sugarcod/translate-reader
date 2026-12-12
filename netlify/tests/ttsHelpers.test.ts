@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchGoogleTts, googleTtsUrl, MAX_TTS_CHARS, validateTtsInput } from './tts';
+import { fetchGoogleTts, googleTtsUrl, MAX_TTS_CHARS, validateTtsInput } from '../functions/_shared/tts';
 
 const mp3 = (status = 200, type = 'audio/mpeg', bytes = 8) => async () => new Response(new Uint8Array(bytes), { status, headers: { 'content-type': type } });
 
