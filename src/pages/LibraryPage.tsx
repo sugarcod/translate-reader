@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BookPlus, Loader2, RotateCw, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, BookPlus, Loader2, Pencil, RotateCw, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { deleteBook } from '../lib/books';
 import { STATUS_LABELS, type Book, type BookStatus } from '../lib/types';
@@ -28,6 +28,9 @@ export default function LibraryPage() {
   const [status, setStatus] = useState<BookStatus | 'all'>('all');
   const [sort, setSort] = useState<SortKey>('date');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Book | null>(null);
+  const [newTitle, setNewTitle] = useState('');
+
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('books').select('*').order('created_at', { ascending: false });
@@ -68,6 +71,19 @@ export default function LibraryPage() {
       setDeleting(null);
     }
   };
+
+  const rename = async () => {
+    if (!renaming || !newTitle.trim()) return;
+    const title = newTitle.trim();
+    const { error } = await supabase.from('books').update({ title }).eq('id', renaming.id);
+    if (error) {
+      alert('Не удалось переименовать: ' + error.message);
+      return;
+    }
+    setBooks((bs) => bs?.map((b) => (b.id === renaming.id ? { ...b, title } : b)) ?? null);
+    setRenaming(null);
+  };
+
 
   const continueBook = (books ?? []).filter((b) => b.status === 'ready' && b.last_read_at).sort((a, b) => (b.last_read_at ?? '').localeCompare(a.last_read_at ?? ''))[0];
 
@@ -155,6 +171,7 @@ export default function LibraryPage() {
                     <p className="line-clamp-2 font-display text-lg font-semibold leading-tight" dir="auto">{book.title}</p>
                     <p className="truncate text-sm text-ink-soft" dir="auto">{book.author || 'Автор не указан'}</p>
                   </div>
+                  <button onClick={() => { setRenaming(book); setNewTitle(book.title); }} title="Переименовать" className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full text-ink-soft opacity-60 hover:bg-paper-2 hover:text-ink group-hover:opacity-100"><Pencil className="h-4 w-4" /></button>
                   <button onClick={() => void remove(book)} disabled={deleting === book.id} title="Удалить" className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full text-ink-soft opacity-60 hover:bg-copper/10 hover:text-copper group-hover:opacity-100">
                     {deleting === book.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
@@ -179,6 +196,26 @@ export default function LibraryPage() {
           })}
         </div>
       )}
+      {renaming && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setRenaming(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="font-display text-2xl font-semibold">Переименовать книгу</h3>
+            <input
+              autoFocus
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void rename()}
+              className="mt-4 w-full rounded-xl border border-line px-4 py-3 outline-none focus:border-accent"
+              placeholder="Новое название"
+            />
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={() => setRenaming(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-ink-soft hover:bg-paper-2">Отмена</button>
+              <button onClick={() => void rename()} disabled={!newTitle.trim()} className="rounded-full bg-forest px-5 py-2 text-sm font-semibold text-paper disabled:opacity-40">Сохранить</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showUpload && <UploadBookModal onClose={() => setShowUpload(false)} onCreated={() => void load()} />}
     </div>
   );
