@@ -284,7 +284,7 @@ export default function ReaderPage() {
         window.scrollBy(0, target?.sentenceId ? 0 : -90);
         // extra fallback: if we have a saved scroll and the element is near the top, prefer the saved scroll
         if (typeof target?.scroll === 'number' && target.scroll > 100) {
-          if (typeof target.scroll === "number") requestAnimationFrame(() => window.scrollTo(0, target.scroll));
+          if (typeof target.scroll === "number") requestAnimationFrame(() => { if (typeof target.scroll === "number") window.scrollTo(0, target.scroll); });
         }
         if (target?.sentenceId) {
           el.classList.add('bg-[var(--r-hl)]');
@@ -350,7 +350,7 @@ export default function ReaderPage() {
   });
 
   // ── multi-word selection
-  const startSelection = (token: Token, s: Sentence, idx: number) => {
+  const startSelection = (_token: Token, s: Sentence, idx: number) => {
     selectionRef.current = { sentenceId: s.id, start: idx, end: idx, tokens: s.tokens };
   };
   const updateSelection = (idx: number) => {
@@ -369,9 +369,12 @@ export default function ReaderPage() {
     const text = sel.tokens.slice(from, to + 1).map((t) => t.t).join("");
     setPhrase({ text, sentenceId: sel.sentenceId, sentenceText: "", loading: true });
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (sessionData.session?.access_token) headers.Authorization = "Bearer " + sessionData.session.access_token;
       const res = await fetch("/api/translate-phrase", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await (async () => { const { data } = await supabase.auth.getSession(); return data.session ? { Authorization: "Bearer " + data.session.access_token } : {}; })()) },
+        headers,
         body: JSON.stringify({ text, source: book.source_language, target: targetLanguage }),
       });
       const data = await res.json();
