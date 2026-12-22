@@ -28,7 +28,6 @@ export default function ReviewPage() {
   const [revealed, setRevealed] = useState(false);
   const [mode, setMode] = useState<CardType | 'mixed'>('mixed');
   const [typed, setTyped] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
   const [stats, setStats] = useState({ again: 0, hard: 0, good: 0, easy: 0 });
 
   useEffect(() => {
@@ -70,7 +69,7 @@ export default function ReviewPage() {
     if (rating === 1) setQueue((q) => (q ? [...q, { ...item, ...patch }] : q));
     setRevealed(false);
     setTyped('');
-    setSelected(null);
+    
     setIndex((i) => i + 1);
     await supabase.from('user_vocabulary').update(patch).eq('id', item.id);
   };
@@ -99,7 +98,7 @@ export default function ReviewPage() {
         {MODES.map((m) => (
           <button
             key={m.id}
-            onClick={() => { setMode(m.id); setIndex(0); setRevealed(false); setTyped(''); setSelected(null); }}
+            onClick={() => { setMode(m.id); setIndex(0); setRevealed(false); setTyped('');  }}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${mode === m.id ? 'bg-forest text-paper' : 'bg-paper-2 text-ink-soft hover:bg-paper'}`}
           >
             {m.icon} {m.label}
@@ -146,7 +145,7 @@ export default function ReviewPage() {
                     <p className={`text-3xl font-semibold ${rtl ? 'font-[family-name:var(--font-hebrew)]' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>{item.word}</p>
                     <div className="mt-6 grid gap-2">
                       {options.map((opt) => (
-                        <button key={opt} onClick={() => { setSelected(opt); setRevealed(true); void answer(opt === (item.translations[0] || item.word) ? 3 : 1); }} className="rounded-xl border border-line bg-white px-4 py-3 text-left hover:bg-paper-2">
+                        <button key={opt} onClick={() => {  setRevealed(true); void answer(opt === (item.translations[0] || item.word) ? 3 : 1); }} className="rounded-xl border border-line bg-white px-4 py-3 text-left hover:bg-paper-2">
                           {opt}
                         </button>
                       ))}
