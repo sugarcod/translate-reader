@@ -30,6 +30,7 @@ export interface Profile {
 }
 
 export interface Book {
+  is_public?: boolean;
   id: string;
   user_id: string;
   title: string;
@@ -54,6 +55,7 @@ export interface Book {
   progress_percent: number;
   last_read_at: string | null;
   created_at: string;
+  is_public?: boolean;
 }
 
 export interface Chapter {
