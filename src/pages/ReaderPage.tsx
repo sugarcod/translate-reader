@@ -77,7 +77,7 @@ export default function ReaderPage() {
   const closeTimerRef = useRef<number | undefined>(undefined);
   const pointerTypeRef = useRef<string>(initialPointer());
   const pagedRef = useRef<HTMLDivElement>(null);
-  const restoreTarget = useRef<{ sentence?: number; sentenceId?: string; toEnd?: boolean } | null>(null);
+  const restoreTarget = useRef<{ sentence?: number; sentenceId?: string; toEnd?: boolean; scroll?: number } | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   const settingsLoaded = useRef(false);
   const speakingKey = useSpeakingKey();
@@ -112,7 +112,7 @@ export default function ReaderPage() {
       setBook(bk);
       const { data: ch } = await supabase.from('chapters').select('*').eq('book_id', bookId).order('chapter_index');
       setChapters((ch ?? []) as Chapter[]);
-      restoreTarget.current = { sentence: bk.current_sentence };
+      restoreTarget.current = { sentence: bk.current_sentence, scroll: bk.scroll_position };
       setChapterIndex(Math.min(bk.current_chapter, Math.max(0, (ch?.length ?? 1) - 1)));
       const { data: vocab } = await supabase.from('user_vocabulary').select('word_normalized').eq('source_language', bk.source_language).eq('target_language', targetLanguage);
       setSaved(new Set((vocab ?? []).map((v) => v.word_normalized as string)));
@@ -212,6 +212,19 @@ export default function ReaderPage() {
     posTimer.current = window.setTimeout(savePosition, 1200);
   }, [savePosition]);
 
+  
+  // Save position when the user leaves the page or switches tabs
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') savePosition(); };
+    window.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', savePosition);
+    return () => {
+      window.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', savePosition);
+      savePosition(); // final save on unmount
+    };
+  }, [savePosition]);
+
   useEffect(() => {
     if (paged) return;
     const onScroll = () => {
@@ -256,7 +269,7 @@ export default function ReaderPage() {
     requestAnimationFrame(() => {
       let el: HTMLElement | null = null;
       if (target?.sentenceId) el = document.querySelector('[data-sentence-id="' + target.sentenceId + '"]');
-      else if (target?.sentence) el = document.querySelector('[data-sentence-index="' + target.sentence + '"]');
+      else if (typeof target?.sentence === 'number') el = document.querySelector('[data-sentence-index="' + target.sentence + '"]');
       if (paged) {
         const m = measure();
         const c = pagedRef.current;
@@ -269,6 +282,10 @@ export default function ReaderPage() {
       } else if (el) {
         el.scrollIntoView({ block: target?.sentenceId ? 'center' : 'start' });
         window.scrollBy(0, target?.sentenceId ? 0 : -90);
+        // extra fallback: if we have a saved scroll and the element is near the top, prefer the saved scroll
+        if (typeof target?.scroll === 'number' && target.scroll > 100) {
+          if (typeof target.scroll === "number") requestAnimationFrame(() => window.scrollTo(0, target.scroll));
+        }
         if (target?.sentenceId) {
           el.classList.add('bg-[var(--r-hl)]');
           setTimeout(() => el?.classList.remove('bg-[var(--r-hl)]'), 1800);
