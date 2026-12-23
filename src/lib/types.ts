@@ -30,7 +30,6 @@ export interface Profile {
 }
 
 export interface Book {
-  is_public?: boolean;
   id: string;
   user_id: string;
   title: string;
