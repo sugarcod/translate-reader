@@ -152,10 +152,11 @@ h1, h2, h3 { text-wrap: balance; }
 .chapter-title { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.1; }
 .reader-surface .ornament { color: var(--color-accent); }
 
-.word { cursor: pointer; border-radius: 3px; transition: background-color .15s, box-shadow .15s; }
+.word { cursor: pointer; border-radius: 3px; touch-action: pan-y; -webkit-user-select: none; user-select: none; transition: background-color .12s, box-shadow .12s; }
 .word:hover, .word.active { background: var(--r-hl); box-shadow: 0 0 0 2px var(--r-hl); }
+.word.picking { background: color-mix(in srgb, var(--color-gold) 62%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-gold) 62%, transparent); }
 .word.saved { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--color-accent); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
-@media (hover: none) { .word:hover { background: transparent; box-shadow: none; } .word.active { background: var(--r-hl); box-shadow: 0 0 0 2px var(--r-hl); } }
+@media (hover: none) { .word:hover { background: transparent; box-shadow: none; } .word.active, .word.picking { background: color-mix(in srgb, var(--color-gold) 62%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-gold) 62%, transparent); } }
 .sentence { transition: background-color .3s, box-shadow .3s; }
 .sentence.speaking { background: var(--r-hl); box-shadow: 0 0 0 3px var(--r-hl), 0 0 26px 4px var(--r-glow); }
 .sentence-btn { opacity: .35; transition: opacity .15s, color .15s; }
