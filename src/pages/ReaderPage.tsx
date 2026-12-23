@@ -71,7 +71,11 @@ export default function ReaderPage() {
   const [pageCount, setPageCount] = useState(1);
   const [progress, setProgress] = useState(0);
   const [phrase, setPhrase] = useState<{ text: string; sentenceId: string; sentenceText: string; translation?: string; loading?: boolean } | null>(null);
-  const selectionRef = useRef<{ sentenceId: string; start: number; end: number; tokens: Token[] } | null>(null);
+  const [range, setRange] = useState<{ sentenceId: string; a: number; b: number } | null>(null);
+  const dragRef = useRef<{ sentenceId: string; tokens: Token[]; startIdx: number; endIdx: number; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const positionRef = useRef<{ chapter: number; sentence: number; scroll: number; pct: number } | null>(null);
+  const restoredRef = useRef(false);
 
   const openTimerRef = useRef<number | undefined>(undefined);
   const closeTimerRef = useRef<number | undefined>(undefined);
@@ -111,9 +115,22 @@ export default function ReaderPage() {
       const bk = b as Book;
       setBook(bk);
       const { data: ch } = await supabase.from('chapters').select('*').eq('book_id', bookId).order('chapter_index');
-      setChapters((ch ?? []) as Chapter[]);
-      restoreTarget.current = { sentence: bk.current_sentence, scroll: bk.scroll_position };
-      setChapterIndex(Math.min(bk.current_chapter, Math.max(0, (ch?.length ?? 1) - 1)));
+      const chaptersList = (ch ?? []) as Chapter[];
+      setChapters(chaptersList);
+      let savedPos: { chapter: number; sentence: number; scroll: number; pct: number } | null = null;
+      try {
+        const raw = localStorage.getItem('tr-read:' + bookId);
+        if (raw) savedPos = JSON.parse(raw);
+      } catch { /* ignore broken local cache */ }
+      const chapter0 = savedPos?.chapter ?? bk.current_chapter;
+      const sentence0 = savedPos?.sentence ?? bk.current_sentence;
+      const scroll0 = savedPos?.scroll ?? bk.scroll_position;
+      restoreTarget.current = { sentence: sentence0, scroll: scroll0 };
+      positionRef.current = { chapter: chapter0, sentence: sentence0, scroll: scroll0, pct: savedPos?.pct ?? bk.progress_percent };
+      setProgress(savedPos?.pct ?? bk.progress_percent);
+      restoredRef.current = false;
+      const maxChapter = Math.max(0, chaptersList.length - 1);
+      setChapterIndex(Math.min(Math.max(0, chapter0), maxChapter));
       const { data: vocab } = await supabase.from('user_vocabulary').select('word_normalized').eq('source_language', bk.source_language).eq('target_language', targetLanguage);
       setSaved(new Set((vocab ?? []).map((v) => v.word_normalized as string)));
     })();
@@ -137,6 +154,7 @@ export default function ReaderPage() {
   useEffect(() => {
     if (!book || chapterIndex === null) return;
     let cancelled = false;
+    restoredRef.current = false;
     setSentences(null);
     setTooltip(null);
     (async () => {
@@ -196,34 +214,70 @@ export default function ReaderPage() {
     return 0;
   }, [paged]);
 
-  const savePosition = useCallback(() => {
-    if (!book || chapterIndex === null || !chapter) return;
+  const posTimer = useRef<number | undefined>(undefined);
+
+  const persistPosition = useCallback((pos: { chapter: number; sentence: number; scroll: number; pct: number }) => {
+    positionRef.current = pos;
+    if (bookId) {
+      try { localStorage.setItem('tr-read:' + bookId, JSON.stringify(pos)); } catch { /* private mode */ }
+    }
+    if (!book || book.user_id !== user?.id) return;
+    void supabase.from('books').update({
+      current_chapter: pos.chapter,
+      current_sentence: pos.sentence,
+      scroll_position: pos.scroll,
+      progress_percent: pos.pct,
+      last_read_at: new Date().toISOString(),
+    }).eq('id', book.id);
+  }, [book, bookId, user?.id]);
+
+  const measurePosition = useCallback(() => {
+    if (!book || chapterIndex === null || !chapter) return null;
+    if (!document.querySelector('[data-sentence-index]')) return null;
     const si = currentSentenceIndex();
     const total = Math.max(1, book.sentence_count);
     const pct = Math.min(100, ((chapter.sentence_start + si + 1) / total) * 100);
-    setProgress(pct);
     const scroll = paged ? page : window.scrollY;
-    void supabase.from('books').update({ current_chapter: chapterIndex, current_sentence: si, scroll_position: scroll, progress_percent: pct, last_read_at: new Date().toISOString() }).eq('id', book.id);
+    return { chapter: chapterIndex, sentence: si, scroll, pct };
   }, [book, chapterIndex, chapter, currentSentenceIndex, paged, page]);
 
-  const posTimer = useRef<number | undefined>(undefined);
   const schedulePositionSave = useCallback(() => {
     window.clearTimeout(posTimer.current);
-    posTimer.current = window.setTimeout(savePosition, 1200);
-  }, [savePosition]);
+    posTimer.current = window.setTimeout(() => {
+      if (!restoredRef.current) return;
+      const pos = measurePosition();
+      if (!pos) return;
+      setProgress(pos.pct);
+      persistPosition(pos);
+    }, 500);
+  }, [measurePosition, persistPosition]);
 
-  
-  // Save position when the user leaves the page or switches tabs
+  // Flush the last known position. Never re-measure a page that is already unmounting — that used to write sentence 0.
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') savePosition(); };
+    const flush = () => {
+      const pos = positionRef.current;
+      if (!pos || !restoredRef.current) return;
+      if (bookId) {
+        try { localStorage.setItem('tr-read:' + bookId, JSON.stringify(pos)); } catch { /* ignore */ }
+      }
+      if (!book || book.user_id !== user?.id) return;
+      void supabase.from('books').update({
+        current_chapter: pos.chapter,
+        current_sentence: pos.sentence,
+        scroll_position: pos.scroll,
+        progress_percent: pos.pct,
+        last_read_at: new Date().toISOString(),
+      }).eq('id', book.id);
+    };
+    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', savePosition);
+    window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', savePosition);
-      savePosition(); // final save on unmount
+      window.removeEventListener('pagehide', flush);
+      flush();
     };
-  }, [savePosition]);
+  }, [book, bookId, user?.id]);
 
   useEffect(() => {
     if (paged) return;
@@ -290,8 +344,8 @@ export default function ReaderPage() {
           el.classList.add('bg-[var(--r-hl)]');
           setTimeout(() => el?.classList.remove('bg-[var(--r-hl)]'), 1800);
         }
-      } else window.scrollTo(0, 0);
-      // Do not save immediately — wait until the user actually moves
+      } else if (!target?.sentenceId) window.scrollTo(0, 0);
+      restoredRef.current = true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentences, paged]);
@@ -349,47 +403,91 @@ export default function ReaderPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // ── multi-word selection (works with drag on touch and mouse)
-  const startSelection = (_token: Token, s: Sentence, idx: number, e: React.PointerEvent) => {
-    selectionRef.current = { sentenceId: s.id, start: idx, end: idx, tokens: s.tokens };
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  // ── multi-word selection: horizontal drag highlights words, then translates the phrase
+  const wordAtPoint = (x: number, y: number): { sentenceId: string; idx: number } | null => {
+    const hit = document.elementFromPoint(x, y);
+    const sentence = hit?.closest?.('[data-sentence-id]') as HTMLElement | null;
+    if (!sentence?.dataset.sentenceId) return null;
+    const words = [...sentence.querySelectorAll<HTMLElement>('[data-word-idx]')];
+    let best: HTMLElement | null = null;
+    let bestD = 28;
+    for (const w of words) {
+      const r = w.getBoundingClientRect();
+      if (y < r.top - 10 || y > r.bottom + 10) continue;
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (dx < bestD) { bestD = dx; best = w; }
+    }
+    if (!best) return null;
+    return { sentenceId: sentence.dataset.sentenceId, idx: Number(best.dataset.wordIdx) };
   };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const sel = selectionRef.current;
-    if (!sel) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-    const wordEl = el?.closest?.('[data-word-idx]') as HTMLElement | null;
-    if (!wordEl) return;
-    const sentenceEl = wordEl.closest('[data-sentence-id]') as HTMLElement | null;
-    if (!sentenceEl || sentenceEl.dataset.sentenceId !== sel.sentenceId) return;
-    const idx = Number(wordEl.dataset.wordIdx);
-    if (!Number.isNaN(idx)) sel.end = idx;
+  const beginDrag = (s: Sentence, idx: number, e: React.PointerEvent) => {
+    dragRef.current = { sentenceId: s.id, tokens: s.tokens, startIdx: idx, endIdx: idx, x: e.clientX, y: e.clientY, moved: false };
+    setRange({ sentenceId: s.id, a: idx, b: idx });
   };
-  const finishSelection = async () => {
-    const sel = selectionRef.current;
-    selectionRef.current = null;
-    if (!sel || !book) return;
-    const from = Math.min(sel.start, sel.end);
-    const to = Math.max(sel.start, sel.end);
-    const words = sel.tokens.slice(from, to + 1).filter((t) => t.k === "w");
-    if (words.length < 2) return;
-    const text = sel.tokens.slice(from, to + 1).map((t) => t.t).join("");
-    setPhrase({ text, sentenceId: sel.sentenceId, sentenceText: "", loading: true });
+  const translatePhrase = async (sentenceId: string, tokens: Token[], from: number, to: number) => {
+    if (!book) return;
+    const slice = tokens.slice(from, to + 1);
+    const words = slice.filter((t) => t.k === 'w');
+    if (words.length < 2) { setRange(null); return; }
+    const phraseText = slice.map((t) => t.t).join('');
+    setPhrase({ text: phraseText, sentenceId, sentenceText: phraseText, loading: true });
     try {
       const { data: sessionData } = await supabase.auth.getSession();
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (sessionData.session?.access_token) headers.Authorization = "Bearer " + sessionData.session.access_token;
-      const res = await fetch("/api/translate-phrase", {
-        method: "POST",
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (sessionData.session?.access_token) headers.Authorization = 'Bearer ' + sessionData.session.access_token;
+      const res = await fetch('/api/translate-phrase', {
+        method: 'POST',
         headers,
-        body: JSON.stringify({ text, source: book.source_language, target: targetLanguage }),
+        body: JSON.stringify({ text: phraseText, source: book.source_language, target: targetLanguage }),
       });
       const data = await res.json();
-      setPhrase((p) => p ? { ...p, translation: data.translation, loading: false } : null);
+      setPhrase((cur) => (cur ? { ...cur, translation: data.translation || data.error || 'Нет перевода', loading: false } : null));
     } catch {
-      setPhrase((p) => p ? { ...p, translation: "Ошибка перевода", loading: false } : null);
+      setPhrase((cur) => (cur ? { ...cur, translation: 'Ошибка перевода', loading: false } : null));
     }
   };
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (!d.moved) {
+        if (dx * dx + dy * dy < 64) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          suppressClick.current = true;
+          dragRef.current = null;
+          setRange(null);
+          return;
+        }
+        d.moved = true;
+        suppressClick.current = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      const hit = wordAtPoint(e.clientX, e.clientY);
+      if (!hit || hit.sentenceId !== d.sentenceId || Number.isNaN(hit.idx)) return;
+      d.endIdx = hit.idx;
+      setRange({ sentenceId: d.sentenceId, a: d.startIdx, b: hit.idx });
+    };
+    const up = () => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d?.moved) { setRange(null); return; }
+      const from = Math.min(d.startIdx, d.endIdx);
+      const to = Math.max(d.startIdx, d.endIdx);
+      void translatePhrase(d.sentenceId, d.tokens, from, to);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    // translatePhrase closes over book + targetLanguage; rebind when they change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, targetLanguage]);
 
   // ── word interactions
   const sheetMode = () => pointerTypeRef.current === 'touch' || window.innerWidth < NARROW;
@@ -407,7 +505,7 @@ export default function ReaderPage() {
     pointerTypeRef.current = e.pointerType || 'mouse';
   };
   const onWordEnter = (token: Token, s: Sentence, e: React.MouseEvent<HTMLElement>) => {
-    if (sheetMode()) return;
+    if (sheetMode() || dragRef.current?.moved) return;
     const el = e.currentTarget;
     cancelClose();
     cancelOpen();
@@ -420,6 +518,7 @@ export default function ReaderPage() {
   };
   const onWordClick = (token: Token, s: Sentence, e: React.MouseEvent<HTMLElement>) => {
     e.stopPropagation();
+    if (suppressClick.current) { suppressClick.current = false; return; }
     cancelOpen();
     cancelClose();
     if (sheetMode()) {
@@ -522,7 +621,7 @@ export default function ReaderPage() {
         <span className={'sentence rounded transition-colors' + (speakingKey === s.id ? ' speaking' : '')} data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
           {s.tokens.map((t, i) =>
             t.k === 'w' ? (
-              <span key={i} data-word-idx={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={(e) => { onWordPointerDown(e); startSelection(t, s, i, e); }} onPointerMove={onPointerMove} onPointerUp={finishSelection} onPointerCancel={finishSelection} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
+              <span key={i} data-word-idx={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '') + (range && range.sentenceId === s.id && i >= Math.min(range.a, range.b) && i <= Math.max(range.a, range.b) ? ' picking' : '')} onPointerDown={(e) => { onWordPointerDown(e); beginDrag(s, i, e); }} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
                 {t.t}
               </span>
             ) : (
@@ -649,11 +748,11 @@ export default function ReaderPage() {
       )}
 
       {phrase && (
-        <div className="fixed inset-0 z-[65] bg-black/20" onClick={() => setPhrase(null)}>
+        <div className="fixed inset-0 z-[65] bg-black/20" onClick={() => { setPhrase(null); setRange(null); }}>
           <div onClick={(e) => e.stopPropagation()} className="fade-up index-card no-rule absolute inset-x-4 bottom-6 max-w-md mx-auto p-5">
             <div className="flex items-start justify-between gap-3">
               <p className="font-display text-2xl font-semibold leading-tight" dir={rtl ? "rtl" : "ltr"}>{phrase.text}</p>
-              <button onClick={() => setPhrase(null)} className="grid h-8 w-8 place-items-center rounded-full hover:bg-paper-2"><X className="h-4 w-4" /></button>
+              <button onClick={() => { setPhrase(null); setRange(null); }} className="grid h-8 w-8 place-items-center rounded-full hover:bg-paper-2"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-3 text-lg text-forest">
               {phrase.loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Переводим фразу…</span> : phrase.translation}
