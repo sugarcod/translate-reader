@@ -291,7 +291,7 @@ export default function ReaderPage() {
           setTimeout(() => el?.classList.remove('bg-[var(--r-hl)]'), 1800);
         }
       } else window.scrollTo(0, 0);
-      savePosition();
+      // Do not save immediately — wait until the user actually moves
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentences, paged]);
@@ -349,14 +349,21 @@ export default function ReaderPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // ── multi-word selection
-  const startSelection = (_token: Token, s: Sentence, idx: number) => {
+  // ── multi-word selection (works with drag on touch and mouse)
+  const startSelection = (_token: Token, s: Sentence, idx: number, e: React.PointerEvent) => {
     selectionRef.current = { sentenceId: s.id, start: idx, end: idx, tokens: s.tokens };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
-  const updateSelection = (idx: number) => {
+  const onPointerMove = (e: React.PointerEvent) => {
     const sel = selectionRef.current;
     if (!sel) return;
-    sel.end = idx;
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const wordEl = el?.closest?.('[data-word-idx]') as HTMLElement | null;
+    if (!wordEl) return;
+    const sentenceEl = wordEl.closest('[data-sentence-id]') as HTMLElement | null;
+    if (!sentenceEl || sentenceEl.dataset.sentenceId !== sel.sentenceId) return;
+    const idx = Number(wordEl.dataset.wordIdx);
+    if (!Number.isNaN(idx)) sel.end = idx;
   };
   const finishSelection = async () => {
     const sel = selectionRef.current;
@@ -515,7 +522,7 @@ export default function ReaderPage() {
         <span className={'sentence rounded transition-colors' + (speakingKey === s.id ? ' speaking' : '')} data-sentence-index={s.sentence_index} data-sentence-id={s.id}>
           {s.tokens.map((t, i) =>
             t.k === 'w' ? (
-              <span key={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={(e) => { onWordPointerDown(e); startSelection(t, s, i); }} onPointerEnter={() => updateSelection(i)} onPointerUp={finishSelection} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
+              <span key={i} data-word-idx={i} className={'word' + (t.n && saved.has(t.n) ? ' saved' : '') + (card?.token === t ? ' active' : '')} onPointerDown={(e) => { onWordPointerDown(e); startSelection(t, s, i, e); }} onPointerMove={onPointerMove} onPointerUp={finishSelection} onPointerCancel={finishSelection} onMouseEnter={(e) => onWordEnter(t, s, e)} onMouseLeave={onWordLeave} onClick={(e) => onWordClick(t, s, e)}>
                 {t.t}
               </span>
             ) : (
